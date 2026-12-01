@@ -16,8 +16,13 @@ export interface InterpretInput {
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const day = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`
 const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5)
-const h = (v: number) => `${Math.round(v).toLocaleString("en-US")} h`
-const rate = (v: number) => `${v < 10 ? v.toFixed(1) : Math.round(v)} h/day`
+// QB Time grava em minutos: mostrar hora e minuto, nunca arredondar para a hora cheia.
+export const fmtH = (v: number) => {
+  const m = Math.round(Math.abs(v) * 60)
+  return `${v < 0 ? "-" : ""}${Math.floor(m / 60).toLocaleString("en-US")}h ${String(m % 60).padStart(2, "0")}m`
+}
+const h = fmtH
+const rate = (v: number) => `${fmtH(v)}/day`
 
 /** Horas por dia num trecho [from, to] da série acumulada. */
 function pace(acc: Map<string, number>, dates: string[], from: string, to: string) {
