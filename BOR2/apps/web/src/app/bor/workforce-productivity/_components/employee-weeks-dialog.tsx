@@ -7,12 +7,12 @@ import { Loader2, ShieldUser } from "lucide-react"
 import { toast } from "sonner"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Sep } from "@/components/common/insight-card"
+import { fmtH } from "../_lib/interpret"
 import { workforceInsightsService, type EmployeeWeek, type OvertimeNote } from "@/services/workforce-insights.service"
 
 const COLORS = { regular: "#3B82F6", overtime: "#EF4444" }
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const day = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`
-const fmtH = (v: number) => `${Math.round(v).toLocaleString("en-US")} h`
 
 function WeekTip({ active, payload }: { active?: boolean; payload?: { payload: EmployeeWeek }[] }) {
   if (!active || !payload?.length) return null

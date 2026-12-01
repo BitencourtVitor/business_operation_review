@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import { fmtH } from "../_lib/interpret"
 import { formatAmount, parseMoneyInput } from "@/lib/money"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, Building2, CalendarClock, Check, CircleDollarSign, Search, ShieldUser, Clock4, Loader2, Pencil, Plus, Split, X } from "lucide-react"
@@ -223,7 +224,7 @@ export function WorkforceSettingsDialog({ open, onClose }: { open: boolean; onCl
                         value={addF} onChange={setAddF} label={fbName} placeholder="Forecast job" search="Search Forecast job" />
                       <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground max-sm:self-center max-sm:rotate-90" />
                       <Picker<QBTBuilding> items={qbt} value={addQ} onChange={setAddQ} label={o => `${o.jobsite} · ${o.building}`}
-                        extra={o => `${Math.round(o.hours)} h`} placeholder="QB Time job site" search="Search QB Time job site" />
+                        extra={o => fmtH(o.hours)} placeholder="QB Time job site" search="Search QB Time job site" />
                     </div>
                   </div>
                   {draft.links.length === 0 && <p className="py-2 text-center text-xs text-muted-foreground">No building linked yet.</p>}

@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
-import { interpret } from "./_lib/interpret"
+import { fmtH, interpret } from "./_lib/interpret"
 import { EmployeeWeeksDialog } from "./_components/employee-weeks-dialog"
 import { Card, Kpi, Scope, Sep, type HelpSpec } from "@/components/common/insight-card"
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -37,7 +37,6 @@ const ALL = "all"
 type Series = "regular" | "overtime"
 type ObraType = "all" | "building" | "house"
 
-const fmtH = (h: number) => `${Math.round(h).toLocaleString("en-US")} h`
 const pct = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 100) : 0)
 const day = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`
 
