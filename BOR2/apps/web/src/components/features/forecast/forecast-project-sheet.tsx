@@ -178,8 +178,6 @@ export function ForecastProjectSheet({ project: p, open, onClose, dateMode }: Fo
   const pct      = getCompletionPct(p)
   const barColor = getBarColor(ds, pct)
 
-  const fieldwireDocs = p.fieldwire ?? []
-  const hasFieldwire  = fieldwireDocs.length > 0
   // Marcado pelo sync diário com o BuilderLog e à mão no Data Control (F-18).
   const blDocs        = p.builderlog ?? []
   const onBuilderLog  = blDocs.some(d => d.document === ON_BUILDERLOG && isTruthy(d.status))
@@ -345,62 +343,32 @@ export function ForecastProjectSheet({ project: p, open, onClose, dateMode }: Fo
             </div>
           </section>
 
-          {/* Documentos: o BuilderLog é a fonte desde que o Fieldwire foi
-              descontinuado (F-21, 17/11/2026). O Fieldwire fica ao lado só como
-              histórico, e só na obra que tem linha dele. */}
-          {(hasFieldwire || hasBuilderLog) && (
-            <section className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              {hasBuilderLog && (
-                <div>
-                  <SectionLabel icon={
-                    <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src="/images/icon_builderlog.png" alt="" className="h-3.5 w-3.5 object-contain dark:hidden" />
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src="/images/icon_builderlog_dark.png" alt="" className="hidden h-3.5 w-3.5 object-contain dark:block" />
-                    </>
-                  }>
-                    BuilderLog
-                  </SectionLabel>
-                  <div className="flex flex-col gap-2">
-                    <CheckRow done={onBuilderLog}>
-                      <span className="flex-1 text-[13px] leading-snug">{ON_BUILDERLOG}</span>
-                    </CheckRow>
+          {/* Documentos: só o BuilderLog. O Fieldwire (F-21, 17/11/2026) não
+              aparece mais no Forecast (01/12/2026). */}
+          {hasBuilderLog && (
+            <section>
+              <SectionLabel icon={
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/images/icon_builderlog.png" alt="" className="h-3.5 w-3.5 object-contain dark:hidden" />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/images/icon_builderlog_dark.png" alt="" className="hidden h-3.5 w-3.5 object-contain dark:block" />
+                </>
+              }>
+                BuilderLog
+              </SectionLabel>
+              <div className="flex flex-col gap-2">
+                <CheckRow done={onBuilderLog}>
+                  <span className="flex-1 text-[13px] leading-snug">{ON_BUILDERLOG}</span>
+                </CheckRow>
 
-                    {/* Tudo sempre à vista: o que falta é o que interessa ver. */}
-                    {blCats.map(d => (
-                      <CheckRow key={d.id} done={isTruthy(d.status)}>
-                        <span className="flex-1 text-[13px] leading-snug">{d.document}</span>
-                      </CheckRow>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {hasFieldwire && (
-                <div>
-                  <SectionLabel icon={
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src="/images/icon_fieldwire.png" alt="" className="h-3.5 w-3.5 object-contain" />
-                  }>
-                    Fieldwire (history)
-                  </SectionLabel>
-                  <p className="-mt-1.5 mb-2.5 text-xs text-muted-foreground">Discontinued on Nov 17, 2026</p>
-                  <div className="flex flex-col gap-2">
-                    {fieldwireDocs.slice()
-                      .sort((a, b) => {
-                        const rank = (doc?: string) =>
-                          doc === "Markup" ? 2 : doc === "Shared with subcontractor" ? 1 : 0
-                        return rank(a.document) - rank(b.document)
-                      })
-                      .map((fw, i) => (
-                        <CheckRow key={fw.id ?? i} done={isTruthy(fw.status)}>
-                          <span className="flex-1 text-[13px] leading-snug">{fw.document || fw.category}</span>
-                        </CheckRow>
-                      ))}
-                  </div>
-                </div>
-              )}
+                {/* Tudo sempre à vista: o que falta é o que interessa ver. */}
+                {blCats.map(d => (
+                  <CheckRow key={d.id} done={isTruthy(d.status)}>
+                    <span className="flex-1 text-[13px] leading-snug">{d.document}</span>
+                  </CheckRow>
+                ))}
+              </div>
             </section>
           )}
 

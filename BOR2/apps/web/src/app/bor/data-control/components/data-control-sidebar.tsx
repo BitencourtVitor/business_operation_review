@@ -169,7 +169,7 @@ export function DataControlSidebar({
             <div className="border-t border-b border-sidebar-border mt-3 px-4 py-3 space-y-1">
               <p className="text-[10px] font-semibold uppercase tracking-widest text-sidebar-foreground/40">About</p>
               <p className="text-[11px] leading-relaxed text-sidebar-foreground/55">
-                This is where you define the base parameters for the Forecast. Everything here shows up automatically when a new project is created, including contract steps, available teams, Fieldwire documents, machines, clients and job sites. Any change made here applies to all future projects.
+                This is where you define the base parameters for the Forecast. Everything here shows up automatically when a new project is created, including contract steps, available teams, BuilderLog documents, machines, clients and job sites. Any change made here applies to all future projects.
               </p>
             </div>
 

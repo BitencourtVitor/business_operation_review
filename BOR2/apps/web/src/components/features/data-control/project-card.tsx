@@ -22,11 +22,11 @@ import { type ForecastProject, type ForecastStatus } from "@bor2/shared"
 import { getForecastDisplayStatus } from "@bor2/shared"
 import { Ban, CalendarIcon, Check, ChevronsUpDown, FileText, Hash, Info, Loader2, Package, Plus, SlidersHorizontal, Trash2, Truck, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { useToggleBuilderLog, useToggleFieldwire, useToggleMachine, useUpdateMachineUnit, useToggleContractStep, useDeleteContractTeam, useAddContractTeam } from "@/hooks/use-forecast"
+import { useToggleBuilderLog, useToggleMachine, useUpdateMachineUnit, useToggleContractStep, useDeleteContractTeam, useAddContractTeam } from "@/hooks/use-forecast"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type ViewTab = "info" | "fieldwire" | "builderlog" | "machines" | "contract" | "optionals"
+export type ViewTab = "info" | "builderlog" | "machines" | "contract" | "optionals"
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -57,7 +57,6 @@ const TABS: { key: ViewTab; label: string; icon: React.ReactNode }[] = [
   { key: "contract",  label: "Contract",     icon: <FileText         className="h-3 w-3" /> },
   { key: "optionals", label: "Optionals",    icon: <SlidersHorizontal className="h-3 w-3" /> },
   // Descontinuado em 17/11/2026 (F-21): só aparece na obra que tem linha dele.
-  { key: "fieldwire", label: "Fieldwire (history)", icon: <img src="/images/icon_fieldwire.png" alt="" className="h-3 w-3 object-contain" /> },
 ]
 
 // HVAC saiu daqui de propósito: deixou de ser marcação e virou consequência do
@@ -327,21 +326,9 @@ function InfoTab({ p, onSave, savingField }: { p: ForecastProject; onSave: (f: s
   )
 }
 
-function FieldwireTab({ p }: { p: ForecastProject }) {
-  const toggle = useToggleFieldwire()
-  return (
-    <DocChecklist
-      title="Fieldwire Docs"
-      docs={p.fieldwire ?? []}
-      pendingId={toggle.isPending ? toggle.variables?.fwId : undefined}
-      onToggle={(id, status) => toggle.mutate({ fwId: id, status })}
-    />
-  )
-}
-
 // O BuilderLog é outro sistema e o Forecast não lê o banco dele: quem sobe um
 // documento lá marca aqui a categoria (F-18). "On BuilderLog" diz se a obra já
-// está lá. Mesmos três estados do Fieldwire.
+// está lá. Três estados: pendente, completo, dispensado.
 function BuilderLogTab({ p }: { p: ForecastProject }) {
   const toggle = useToggleBuilderLog()
   return (
@@ -1167,7 +1154,7 @@ export function ProjectCard({
       {/* Tab bar */}
       <div className="flex items-center justify-end">
         <div className="relative z-[2] mb-[-1px] no-scrollbar flex items-center gap-5 rounded-t-xl border border-b-0 bg-card px-6 py-1.5 text-[11px] max-md:max-w-full max-md:gap-3 max-md:overflow-x-auto max-md:px-3 [&>*]:shrink-0 [&>*]:whitespace-nowrap" style={{ borderColor }}>
-          {TABS.filter(t => t.key !== "fieldwire" || (project.fieldwire?.length ?? 0) > 0).map(t => (
+          {TABS.map(t => (
             <button key={t.key} onClick={() => setActiveTab(t.key)}
               className={`flex items-center gap-1.5 transition-colors ${activeTab === t.key ? "font-semibold text-primary" : "text-muted-foreground opacity-70 hover:opacity-100"}`}>
               {t.icon}
@@ -1202,7 +1189,6 @@ export function ProjectCard({
         {/* Right panel */}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-3 max-md:h-[260px] max-md:flex-none">
           {activeTab === "info"      && <InfoTab      p={project} onSave={(f, v) => save({ [f]: v } as Partial<ForecastProject>, f)} savingField={savingField} />}
-          {activeTab === "fieldwire" && <FieldwireTab p={project} />}
           {activeTab === "builderlog" && <BuilderLogTab p={project} />}
           {activeTab === "machines"  && <MachinesTab  p={project} onSave={(f, v) => save({ [f]: v } as Partial<ForecastProject>, f)} />}
           {activeTab === "contract"  && <ContractTab  p={project} />}

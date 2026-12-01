@@ -73,9 +73,6 @@ export const forecastService = {
   delete: (id: string) =>
     api.delete<void>(`/api/v1/forecast/${id}`, getToken()),
 
-  toggleFieldwire: (fwId: number, status: string) =>
-    api.patch<{ ok: boolean }>(`/api/v1/forecast/fieldwire/${fwId}`, { status }, getToken()),
-
   toggleBuilderLog: (id: number, status: string) =>
     api.patch<{ ok: boolean }>(`/api/v1/forecast/builderlog/${id}`, { status }, getToken()),
 
