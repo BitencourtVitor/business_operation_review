@@ -128,7 +128,7 @@ function fmtH(h: number, format: HourFormat): string {
     const min = totalMin % 60
     return `${hrs}:${String(min).padStart(2, "0")}`
   }
-  return `${h.toFixed(1)}h`
+  return `${h.toFixed(2)}h`
 }
 
 // As cores do export saem do tema que está na tela: o valor é lido de um
@@ -266,7 +266,7 @@ function buildResultsCanvas(results: EmployeeResult[], hoursPerDay: number, week
   const statData = isDayMode
     ? [
         { label: "Employees",          value: `${results.length}`,           color: ACCENT },
-        { label: `Total ${dayLabel}`,  value: `${totalHours.toFixed(1)}h`,   color: T1 },
+        { label: `Total ${dayLabel}`,  value: `${totalHours.toFixed(2)}h`,   color: T1 },
       ]
     : [
         { label: "Employees",            value: `${results.length}`,                     color: ACCENT },
@@ -565,7 +565,7 @@ export default function WeeklyHoursControlPage() {
     const excludedSet = new Set(excludedAddresses.map(a => a.toLowerCase().trim()))
     const hoursPerDay = data.hoursPerDay || 8
     const pastDaysSet = new Set(pastDays)
-    const sum = (days: JCDay[]) => Math.round(days.reduce((s, d) => s + d.totalHours, 0) * 10) / 10
+    const sum = (days: JCDay[]) => days.reduce((s, d) => s + d.totalHours, 0)
 
     const byTeam = new Map<string, JCEmployee[]>()
     for (const emp of (data.employees ?? [])) {
@@ -581,13 +581,13 @@ export default function WeeklyHoursControlPage() {
               const addr = old.address ?? "—"
               path = old.jobCode ? [addr, old.jobCode] : [addr]
             }
-            return { path, hours: Math.round(a.hours * 10) / 10 }
+            return { path, hours: a.hours }
           })
           .filter(a => !a.path.some(p => excludedSet.has(p.toLowerCase().trim())))
         return {
           date: day.date,
           day: day.day,
-          totalHours: Math.round(addresses.reduce((s, a) => s + a.hours, 0) * 10) / 10,
+          totalHours: addresses.reduce((s, a) => s + a.hours, 0),
           addresses,
         }
       }).filter(d => d.addresses.length > 0)
@@ -600,8 +600,8 @@ export default function WeeklyHoursControlPage() {
         const mine = days.filter(d => teamOn(d.day) === team)
         const teamDays = WORKDAYS.filter(d => teamOn(d) === team)
         const hoursLogged = sum(mine.filter(d => pastDaysSet.has(d.day)))
-        const surplus = Math.round((hoursLogged - hoursPerDay * teamDays.filter(d => pastDaysSet.has(d)).length) * 10) / 10
-        const available = Math.max(0, Math.round((hoursPerDay * teamDays.length - hoursLogged) * 10) / 10)
+        const surplus = (hoursLogged - hoursPerDay * teamDays.filter(d => pastDaysSet.has(d)).length)
+        const available = Math.max(0, (hoursPerDay * teamDays.length - hoursLogged))
         byTeam.set(team, [...(byTeam.get(team) ?? []), { name: emp.name, weekTotal: sum(mine), hoursLogged, surplus, available, days: mine }])
       }
     }
@@ -671,7 +671,7 @@ export default function WeeklyHoursControlPage() {
       rows: group.employees.map(e => {
         if (!isWeekMode) {
           const hours = e.days.filter(d => selectedDays.has(d.day)).reduce((sum, d) => sum + d.totalHours, 0)
-          return { name: e.name, stats: [{ value: fmtH(Math.round(hours * 10) / 10, hourFormat), label: selectedDaysLabel || "—" }] }
+          return { name: e.name, stats: [{ value: fmtH(hours, hourFormat), label: selectedDaysLabel || "—" }] }
         }
         return {
           name: e.name,
@@ -698,7 +698,7 @@ export default function WeeklyHoursControlPage() {
         return { name: e.name, hoursLogged: e.hoursLogged, surplus: e.surplus, available: e.available, days }
       }
       const days = e.days.filter(d => selectedDays.has(d.day))
-      const filtered = Math.round(days.reduce((sum, d) => sum + d.totalHours, 0) * 10) / 10
+      const filtered = days.reduce((sum, d) => sum + d.totalHours, 0)
       return { name: e.name, hoursLogged: filtered, surplus: 0, available: 0, days }
     })
   }
@@ -1021,7 +1021,7 @@ export default function WeeklyHoursControlPage() {
                   {group.employees.map(emp => {
                     const isExpanded = expandedEmployees.has(emp.name)
                     const visibleDays = emp.days.filter(d => selectedDays.has(d.day))
-                    const filteredHours = Math.round(visibleDays.reduce((s, d) => s + d.totalHours, 0) * 10) / 10
+                    const filteredHours = visibleDays.reduce((s, d) => s + d.totalHours, 0)
                     return (
                       <div key={emp.name}>
                         {/* Employee row — clickable to expand */}
