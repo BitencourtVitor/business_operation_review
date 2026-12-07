@@ -16,6 +16,7 @@ export interface ObraHours {
   isBuilding: boolean
   regular: number
   overtime: number
+  worktypes: Record<string, { regular: number; overtime: number }> // "" = sem work type
 }
 
 export interface EmployeeHours { period: string; employee: string; isBuilding?: boolean; regular: number; overtime: number }
