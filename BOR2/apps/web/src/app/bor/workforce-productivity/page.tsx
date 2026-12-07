@@ -1088,7 +1088,7 @@ export default function WorkforceProductivityPage() {
               { label: "Regular", color: COLORS.regular, text: "Monday to Friday hours up to 40 h in the week." },
               { label: "Overtime", color: COLORS.overtime, text: "Monday to Friday hours past 40 h in the week, plus every weekend hour." },
             ],
-            note: "Every work type counts here; the ones left out in the settings only leave the building labor budget. Holiday counts toward the 40 h; sick and lunch do not. The dashed line is the no-overtime limit: 8 h for every weekday each person logged hours in the period.",
+            note: "Every work type counts here; the ones left out in the settings only leave the building labor budget. Same rule as QuickBooks Time: the week runs Sunday to Saturday and overtime is every hour worked past 40 in the week, weekends included as normal days. Time off (Sick, Holiday) and unpaid lunch do not count; paid breaks do. The dashed line is the no-overtime limit: 8 h for every weekday each person logged hours in the period.",
             action: "Hover a bar for the overtime share and how it moved from the period before. Click it to filter the page by that period.",
           }}
           data={obraSeries} highlight={focusName} onPick={name => {

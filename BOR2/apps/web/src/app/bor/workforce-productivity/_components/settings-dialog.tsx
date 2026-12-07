@@ -295,7 +295,7 @@ export function WorkforceSettingsDialog({ open, onClose }: { open: boolean; onCl
               </Section>
 
               <Section value="noncounting" icon={Clock4} title="Work Types That Do Not Count toward 40 h"
-                hint="Sick and lunch breaks do not close the weekly 40 h; Holiday does.">
+                hint="Same rule as QuickBooks Time: time off (Sick, Holiday, unpaid time off) and unpaid lunch breaks do not count toward the weekly 40 h; paid breaks do.">
                 <Chips all={data.worktypes} selected={draft.nonCountingWorktypes} onChange={v => patch({ nonCountingWorktypes: v })} />
               </Section>
 

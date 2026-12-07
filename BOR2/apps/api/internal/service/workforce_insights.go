@@ -512,11 +512,11 @@ func (s *WorkforceInsightsService) EmployeeWeeks(ctx context.Context, company st
 		if err != nil {
 			continue
 		}
-		monday := d.AddDate(0, 0, -((int(d.Weekday())+6)%7)).Format("2006-01-02")
-		w := weeks[monday]
+		sunday := d.AddDate(0, 0, -int(d.Weekday())).Format("2006-01-02") // semana do QB Time, domingo a sábado (WF-41)
+		w := weeks[sunday]
 		if w == nil {
-			w = &domain.EmployeeWeek{WeekStart: monday}
-			weeks[monday] = w
+			w = &domain.EmployeeWeek{WeekStart: sunday}
+			weeks[sunday] = w
 		}
 		w.Regular += h.Regular
 		w.Overtime += h.Overtime
