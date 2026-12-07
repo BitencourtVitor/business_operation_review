@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { fmtH, interpret } from "./_lib/interpret"
 import { EmployeeWeeksDialog } from "./_components/employee-weeks-dialog"
@@ -11,7 +11,7 @@ import {
   Tooltip as RechartsTooltip, XAxis, YAxis,
 } from "recharts"
 import {
-  AlarmClockPlus, Lightbulb, ShieldUser, ArrowDown, ArrowLeft,  ArrowRight, ArrowUp, ArrowUpDown, Building2, Calendar,  Clock, Flame, Layers, ListChecks, TrendingDown, TrendingUp, Settings2, TriangleAlert, Users,
+  AlarmClockPlus, Lightbulb, ShieldUser, ArrowDown, ArrowLeft,  ArrowRight, ArrowUp, ArrowUpDown, Building2, Calendar,  Clock, Flame, Layers, ListChecks, Maximize2, Minimize2, TrendingDown, TrendingUp, Settings2, TriangleAlert, Users,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -392,7 +392,7 @@ function BudgetTip({ active, payload, label, f, isSup }: {
     return { ...w, regular: d.reduce((s, x) => s + x.regular, 0), overtime: d.reduce((s, x) => s + x.overtime, 0) }
   }).filter(w => w.regular + w.overtime > 0.01).sort((a, b) => b.regular + b.overtime - (a.regular + a.overtime))
   return (
-    <div className="w-60 -translate-y-full rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
+    <div className="w-80 -translate-y-full rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
       <p className="mb-1 font-semibold">{label != null && day(fromT(Number(label)))}</p>
       {payload.filter(p => p.value != null).map(p => (
         <p key={p.name} className="flex justify-between gap-6"><span style={{ color: p.color }}>{p.name}</span><span className="tabular-nums">{fmtH(p.value!)}</span></p>
@@ -521,11 +521,13 @@ function BudgetPace({ f }: { f: BuildingForecast }) {
   const days = workdaysUntil(f.end)
   const perDay = days ? f.remainingHours / days : 0
   const people = Math.floor(perDay / 8)
-  const items: [string, string, string?][] = f.remainingHours <= 0 ? [["Budget left", "Used up"]]
-    : days === 0 ? [["Budget left", fmtH(f.remainingHours)], ["Workdays left", "Past the end"]]
-    : [["Budget left", fmtH(f.remainingHours)], ["Workdays left", String(days), "Monday to Friday, until the expected end"],
-       ["Hours per day", fmtH(perDay), "What fits per workday without going over the budget"],
-       ["People per day", people ? String(people) : "Less than 1", "Whole people at 8 h a day, rounded down to stay within the budget"]]
+  // Orçamento estourado ou prazo vencido: os quatro blocos continuam, com o que não se aplica em branco.
+  const none = f.remainingHours <= 0 || !days
+  const items: [string, string, string?][] = [
+    ["Budget left", f.remainingHours <= 0 ? "Used up" : fmtH(f.remainingHours)],
+    ["Workdays left", days ? String(days) : "Overdue", days ? "Monday to Friday, until the expected end" : "The expected end date has passed"],
+    ["Hours per day", none ? "-" : fmtH(perDay), "What fits per workday without going over the budget"],
+    ["People per day", none ? "-" : people ? String(people) : "Less than 1", "Whole people at 8 h a day, rounded down to stay within the budget"]]
   return (
     <div className="flex w-36 shrink-0 flex-col gap-1.5 max-sm:order-first max-sm:grid max-sm:w-full max-sm:grid-cols-2">
       {items.map(([l, v, hint]) => (
@@ -605,9 +607,26 @@ function BuildingBudget({ buildings, granularity, periods, isSup, canManage }: {
   const [chartH, setChartH] = useState(180)
   const [chartW, setChartW] = useState(Infinity)
   const openB = ready.find(b => b.building.id === open)
+  const [big, setBig] = useState(false)
+  useEffect(() => {
+    if (!big) return
+    const close = (e: KeyboardEvent) => { if (e.key === "Escape") setBig(false) }
+    window.addEventListener("keydown", close)
+    return () => window.removeEventListener("keydown", close)
+  }, [big])
+  const Icon = big ? Minimize2 : Maximize2
   return (
-    // Escolhido um prédio, o bloco inteiro passa a detalhar só ele; o botão volta à lista.
-    <Card className="h-full" title={<>
+    // Expandido, o bloco vira um modal no meio da tela; Esc, o fundo ou o botão voltam.
+    <>
+    {big && <div className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm" onClick={() => setBig(false)} />}
+    <div className={big ? "fixed left-1/2 top-1/2 z-50 h-[min(620px,85vh)] w-[min(1080px,92vw)] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-card shadow-2xl" : "h-full"}>
+    {/* Escolhido um prédio, o bloco inteiro passa a detalhar só ele; o botão volta à lista. */}
+    <Card className="h-full" after={
+      <button type="button" onClick={() => setBig(!big)} aria-label={big ? "Collapse" : "Expand"} title={big ? "Collapse" : "Expand"}
+        className="inline-flex text-muted-foreground/70 transition-colors hover:text-foreground">
+        <Icon className="h-3.5 w-3.5" />
+      </button>
+    } title={<>
       {open && (
         <button type="button" onClick={() => setOpen(null)}
           className="mr-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-normal text-muted-foreground hover:bg-muted hover:text-foreground">
@@ -659,6 +678,10 @@ function BuildingBudget({ buildings, granularity, periods, isSup, canManage }: {
             // Onde a projeção começa (hoje): separa o que já aconteceu do que é estimativa.
             const nowPoint = proj.length > 1 ? toT(proj[0].date) : undefined
             const yMax = Math.ceil(Math.max(f.budgetHours, f.projectedHours) * 1.05)
+            // Virada de ano colada no Estimate: a etiqueta do ano sobe uma linha (a linha dela estica até lá), para não ficarem lado a lado.
+            const years = Array.from({ length: new Date(tMax).getUTCFullYear() - new Date(tMin).getUTCFullYear() }, (_, i) => new Date(tMin).getUTCFullYear() + 1 + i)
+            const pxPerMs = (chartW - 46) / Math.max(1, tMax - tMin)
+            const raised = new Set(years.filter(y => nowPoint != null && Math.abs(toT(y + "-01-01") - nowPoint) * pxPerMs < 52))
             return (
               <div key={b.building.id} className={isOpen ? "flex min-h-0 flex-1 flex-col px-1.5 py-1" : ""}>
                 {isOpen ? (
@@ -704,7 +727,7 @@ function BuildingBudget({ buildings, granularity, periods, isSup, canManage }: {
                       }}>
                       <ResponsiveContainer width="100%" height="100%">
                         {/* A meta sobe de zero até o orçamento na data estimada de fim e para ali, marcada por uma bolinha. */}
-                        <LineChart accessibilityLayer={false} data={data} margin={{ top: 24, right: 6, left: 0, bottom: 0 }}>
+                        <LineChart accessibilityLayer={false} data={data} margin={{ top: raised.size ? 42 : 24, right: 6, left: 0, bottom: 0 }}>
                           <XAxis dataKey="t" type="number" scale="time" domain={[tMin, tMax]} ticks={ticks} interval={0} axisLine={false} tickLine={false}
                             // A última data encosta na borda direita: alinhada pelo fim, para não ser cortada.
                             tick={(p: { x: string | number; y: string | number; payload: { value: unknown } }) => (
@@ -720,9 +743,18 @@ function BuildingBudget({ buildings, granularity, periods, isSup, canManage }: {
                           <ReferenceLine zIndex={1100} y={f.budgetHours} stroke="none"
                             label={(p: { viewBox?: { x?: number; y?: number } }) => <ChartTag x={p.viewBox?.x ?? 0} y={p.viewBox?.y ?? 0} text="Limit" color={COLORS.overtime} />} />
                           {/* Virada do ano: linha vertical com o ano novo (WF-36). */}
-                          {Array.from({ length: new Date(tMax).getUTCFullYear() - new Date(tMin).getUTCFullYear() }, (_, i) => new Date(tMin).getUTCFullYear() + 1 + i).map(y => (
+                          {years.map(y => (
                             <ReferenceLine key={y} zIndex={1100} x={toT(y + "-01-01")} stroke="var(--muted-foreground)" strokeDasharray="3 3" strokeOpacity={0.6}
-                              label={(p: { viewBox?: { x?: number; y?: number } }) => <ChartTag center maxX={chartW} x={p.viewBox?.x ?? 0} y={(p.viewBox?.y ?? 0) - 10} text={String(y)} color={COLORS.planned} />} />
+                              label={(p: { viewBox?: { x?: number; y?: number } }) => {
+                                const x = p.viewBox?.x ?? 0, top = p.viewBox?.y ?? 0
+                                if (!raised.has(y)) return <ChartTag center maxX={chartW} x={x} y={top - 10} text={String(y)} color={COLORS.planned} />
+                                return (
+                                  <g>
+                                    <line x1={x} x2={x} y1={top - 28} y2={top} stroke="var(--muted-foreground)" strokeDasharray="3 3" strokeOpacity={0.6} />
+                                    <ChartTag center maxX={chartW} x={x} y={top - 28} text={String(y)} color={COLORS.planned} />
+                                  </g>
+                                )
+                              }} />
                           ))}
                           {nowPoint && (
                             <ReferenceLine zIndex={1100} x={nowPoint} stroke={COLORS.projected} strokeDasharray="3 3" strokeOpacity={0.8}
@@ -752,6 +784,8 @@ function BuildingBudget({ buildings, granularity, periods, isSup, canManage }: {
         </div>
       )}
     </Card>
+    </div>
+    </>
   )
 }
 
@@ -1071,7 +1105,7 @@ export default function WorkforceProductivityPage() {
               return (
                 <span className={`inline-flex items-center gap-1 ${change > 0 ? "text-red-600 dark:text-red-400" : change < 0 ? "text-emerald-600 dark:text-emerald-400" : ""}`}>
                   {change > 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
-                  {change > 0 ? "+" : ""}{change}% vs {prevKey && longLabel(prevKey)}
+                  {change > 0 ? "+" : ""}{change}% vs {prevKey && label(prevKey)}
                 </span>
               )
             })()} />

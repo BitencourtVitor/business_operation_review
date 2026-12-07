@@ -26,25 +26,32 @@ export function Sep() {
  */
 export function Kpi({ icon: Icon, label, value, sub, tone, className = "", extra }: {
   icon: React.ElementType; label: React.ReactNode; value: string; sub?: string; tone?: "red"; className?: string
-  extra?: React.ReactNode // vai depois do secundário, com a mesma linha vertical (ex.: a seta de variação)
+  extra?: React.ReactNode // com ele, secundário e extra viram uma coluna à direita, um em cima do outro (ex.: a seta de variação)
 }) {
+  const subLine = sub && (
+    <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+      {sub.split(" · ").map((part, i) => (
+        <Fragment key={i}>{i > 0 && <span className="h-3 w-px bg-border" aria-hidden />}<span>{part}</span></Fragment>
+      ))}
+    </p>
+  )
+  const head = (
+    <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+      <Icon className="h-3.5 w-3.5" />{label}
+    </p>
+  )
+  const number = <p className={`text-xl font-semibold tabular-nums ${tone === "red" ? "text-red-600 dark:text-red-400" : ""}`}>{value}</p>
+  if (extra) return (
+    <div className={`flex items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-4 py-2 ${className}`}>
+      <div>{head}{number}</div>
+      <div className="flex flex-col items-end gap-0.5 text-xs">{extra}{subLine}</div>
+    </div>
+  )
   return (
     <div className={`rounded-xl border border-border bg-card/60 px-4 py-2 ${className}`}>
-      <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-        <Icon className="h-3.5 w-3.5" />{label}
-      </p>
+      {head}
       {/* O secundário fica à direita do número e só desce quando falta largura. */}
-      <div className="flex flex-wrap items-baseline gap-x-2">
-        <p className={`text-xl font-semibold tabular-nums ${tone === "red" ? "text-red-600 dark:text-red-400" : ""}`}>{value}</p>
-        {sub && (
-          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-            {sub.split(" · ").map((part, i) => (
-              <Fragment key={i}>{i > 0 && <span className="h-3 w-px bg-border" aria-hidden />}<span>{part}</span></Fragment>
-            ))}
-            {extra && <><span className="h-3 w-px bg-border" aria-hidden />{extra}</>}
-          </p>
-        )}
-      </div>
+      <div className="flex flex-wrap items-baseline gap-x-2">{number}{subLine}</div>
     </div>
   )
 }
@@ -80,8 +87,9 @@ export function HelpBody({ what, items, note, action }: HelpSpec) {
 }
 
 /** Bloco com título, ícone de dúvida (a explicação mora no hover) e o que vai à direita. */
-export function Card({ title, help, right, children, className = "" }: {
+export function Card({ title, help, right, after, children, className = "" }: {
   title: React.ReactNode; help?: HelpSpec; right?: React.ReactNode; children: React.ReactNode; className?: string
+  after?: React.ReactNode // depois da explicação (ex.: botão de expandir)
 }) {
   return (
     <div className={`flex min-h-0 min-w-0 flex-col rounded-xl border border-border bg-card/60 px-4 pt-3 pb-2 max-xl:min-h-[300px] ${className}`}>
@@ -100,6 +108,7 @@ export function Card({ title, help, right, children, className = "" }: {
               </Tooltip>
             </TooltipProvider>
           )}
+          {after}
         </div>
       </div>
       <div className="min-h-0 flex-1">{children}</div>
