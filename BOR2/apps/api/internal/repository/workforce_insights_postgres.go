@@ -54,10 +54,15 @@ func (r *PostgresWorkforceInsightsRepository) Settings(ctx context.Context) (*do
 	return s, rows.Err()
 }
 
-// SaveSettings troca o settings inteiro e, como a lista de work types que não
-// fecham as 40 h mexe na conta do overtime, atualiza a view em seguida.
+// SaveSettings troca o settings inteiro. Só a lista de work types que não fecham as 40 h
+// mexe na conta do overtime; a view (lenta, ~10 s) só é refeita quando ela muda, senão
+// um clique nos work types de um prédio esperava a página inteira recalcular.
 func (r *PostgresWorkforceInsightsRepository) SaveSettings(ctx context.Context, s *domain.InsightsSettings) error {
+	refresh := false
 	if err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT non_counting_worktypes IS DISTINCT FROM $1::text[] FROM wp_insights_settings WHERE id = 1`, s.NonCountingWorktypes).Scan(&refresh); err != nil {
+			return fmt.Errorf("compare wp settings: %w", err)
+		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE wp_insights_settings SET building_budget = $1, ignored_worktypes = $2, non_counting_worktypes = $3 WHERE id = 1
 		`, s.BuildingBudget, s.IgnoredWorktypes, s.NonCountingWorktypes); err != nil {
@@ -84,6 +89,9 @@ func (r *PostgresWorkforceInsightsRepository) SaveSettings(ctx context.Context, 
 		return nil
 	}); err != nil {
 		return err
+	}
+	if !refresh {
+		return nil
 	}
 	_, err := r.db.Exec(ctx, `REFRESH MATERIALIZED VIEW mv_wp_hours`)
 	return err
