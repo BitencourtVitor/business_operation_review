@@ -75,12 +75,20 @@ type GastoUsuario struct {
 	ValorTotalRetirado float64 `json:"valor_total_retirado"`
 }
 
+// ResetImpact: quantos produtos do catálogo a recontagem do dia ajustou (para mais ou para menos).
+type ResetImpact struct {
+	Date    string `json:"date"`
+	Changed int    `json:"changed"`
+	Total   int    `json:"total"` // produtos visíveis no catálogo
+}
+
 type InventoryResponse struct {
 	DetalhesExcesso []DetalheExcesso   `json:"detalhes_excesso"`
 	GastosUsuario   []GastoUsuario     `json:"gastos_usuario"`
 	ProductPrices   map[string]float64 `json:"product_prices"`
 	ResetDate       string             `json:"reset_date"`
 	ResetDates      []string           `json:"reset_dates"` // dias de recontagem do estoque (resets), em ordem
+	ResetImpacts    []ResetImpact      `json:"reset_impacts"`
 	BackupThrough   string             `json:"backup_through"`
 }
 
@@ -188,6 +196,34 @@ func (h *InventoryHandler) GetInventory(c *fiber.Ctx) error {
 				result.ResetDates = append(result.ResetDates, d)
 			}
 			sort.Strings(result.ResetDates)
+		}
+	}
+
+	// Impacto de cada reset: produtos do catálogo que a recontagem ajustou, sobre o total do catálogo.
+	if body, err := fetch("stock_movement_items", "select=product_id,quantidade,stock_movements!inner(movement_date,tipo_origem)&stock_movements.tipo_origem=eq.recontagem&limit=5000"); err == nil {
+		var items []struct {
+			ProductID  interface{} `json:"product_id"`
+			Quantidade float64     `json:"quantidade"`
+			Movement   struct {
+				MovementDate string `json:"movement_date"`
+			} `json:"stock_movements"`
+		}
+		if json.Unmarshal(body, &items) == nil {
+			changed := map[string]map[string]bool{}
+			for _, it := range items {
+				pid := fmt.Sprintf("%v", it.ProductID)
+				if it.Quantidade == 0 || len(it.Movement.MovementDate) < 10 || productNames[pid] == "" {
+					continue
+				}
+				d := it.Movement.MovementDate[:10]
+				if changed[d] == nil {
+					changed[d] = map[string]bool{}
+				}
+				changed[d][pid] = true
+			}
+			for _, d := range result.ResetDates {
+				result.ResetImpacts = append(result.ResetImpacts, ResetImpact{Date: d, Changed: len(changed[d]), Total: len(productNames)})
+			}
 		}
 	}
 
