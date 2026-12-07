@@ -34,6 +34,7 @@ export interface InventoryData {
   product_prices: Record<string, number>;
   reset_date: string;
   reset_dates?: string[]; // dias de recontagem (resets), em ordem
+  reset_impacts?: { date: string; changed: number; total: number; products: { name: string; before: number; after: number }[] }[]; // produtos ajustados pela recontagem / catálogo
   backup_through: string;
 }
 
