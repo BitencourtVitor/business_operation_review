@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { fmtH, interpret } from "./_lib/interpret"
 import { EmployeeWeeksDialog } from "./_components/employee-weeks-dialog"
@@ -348,31 +348,42 @@ function HoursTable({ label, rows, tip, hoursTip, defaultSort, isSup, onPick }: 
         </tbody>
       </table>
       {(tip ?? hoursTip) && hover && (
-        <div className="pointer-events-none fixed z-50 -translate-y-full" style={{ left: hover.x - 272, top: hover.y - 8 }}>{(tip ?? hoursTip)!(hover.name)}</div>
+        <div className={`pointer-events-none fixed z-50 -translate-y-full ${tip ? "" : "-translate-x-full"}`} style={{ left: tip ? hover.x - 272 : hover.x - 8, top: hover.y - 8 }}>{(tip ?? hoursTip)!(hover.name)}</div>
       )}
     </div>
   )
 }
 
-/** Horas de uma obra por work type, mais horas primeiro (hover das colunas de horas). */
+/** Horas de uma obra por work type, mais horas primeiro (hover das colunas de horas): uma linha por work type. */
 function WorktypeTip({ name, worktypes }: { name: string; worktypes: Record<string, { regular: number; overtime: number }> }) {
   const rows = Object.entries(worktypes).map(([w, h]) => ({ w: w || "No work type", ...h, total: h.regular + h.overtime }))
     .filter(r => r.total > 0.005).sort((a, b) => b.total - a.total)
   const all = rows.reduce((t, r) => t + r.total, 0)
   return (
-    <div className="w-[264px] rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
-      <p className="truncate font-semibold">{name}</p>
-      <p className="mb-1 text-muted-foreground">Worktype distribution</p>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 gap-y-0.5">
-        {rows.map(r => (
-          <Fragment key={r.w}>
-            <span className="truncate">{r.w}</span>
-            <span className="text-right tabular-nums">{fmtH(r.total)}</span>
-            <span className="text-right tabular-nums text-muted-foreground">{pct(r.total, all)}%</span>
-            {r.overtime > 0.005 && <span className="col-span-3 -mt-0.5 text-[11px] text-red-500/70 dark:text-red-400/70">{fmtH(r.regular)} regular + {fmtH(r.overtime)} OT</span>}
-          </Fragment>
-        ))}
-      </div>
+    <div className="w-max min-w-[320px] whitespace-nowrap rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
+      <p className="mb-1.5 truncate font-semibold">{name}</p>
+      <table className="w-full">
+        <thead className="text-[10px] uppercase tracking-wider text-muted-foreground">
+          <tr>
+            <th className="pb-1 text-left font-medium">Work type</th>
+            <th className="pb-1 pl-5 text-right font-medium" style={{ color: COLORS.regular }}>Regular</th>
+            <th className="pb-1 pl-5 text-right font-medium" style={{ color: COLORS.overtime }}>Overtime</th>
+            <th className="pb-1 pl-5 text-right font-medium">Total</th>
+            <th className="pb-1 pl-5 text-right font-medium">%</th>
+          </tr>
+        </thead>
+        <tbody className="tabular-nums">
+          {rows.map(r => (
+            <tr key={r.w} className="border-t border-border/50">
+              <td className="py-1 pr-3">{r.w}</td>
+              <td className="py-1 pl-5 text-right">{fmtH(r.regular)}</td>
+              <td className="py-1 pl-5 text-right">{r.overtime > 0.005 ? fmtH(r.overtime) : "-"}</td>
+              <td className="py-1 pl-5 text-right font-medium">{fmtH(r.total)}</td>
+              <td className="py-1 pl-5 text-right text-muted-foreground">{pct(r.total, all)}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
