@@ -77,9 +77,17 @@ type GastoUsuario struct {
 
 // ResetImpact: quantos produtos do catálogo a recontagem do dia ajustou (para mais ou para menos).
 type ResetImpact struct {
-	Date    string `json:"date"`
-	Changed int    `json:"changed"`
-	Total   int    `json:"total"` // produtos visíveis no catálogo
+	Date     string               `json:"date"`
+	Changed  int                  `json:"changed"`
+	Total    int                  `json:"total"` // produtos visíveis no catálogo
+	Products []ResetImpactProduct `json:"products"`
+}
+
+// ResetImpactProduct: saldo do sistema antes da recontagem e o contado depois.
+type ResetImpactProduct struct {
+	Name   string  `json:"name"`
+	Before float64 `json:"before"`
+	After  float64 `json:"after"`
 }
 
 type InventoryResponse struct {
@@ -199,8 +207,41 @@ func (h *InventoryHandler) GetInventory(c *fiber.Ctx) error {
 		}
 	}
 
-	// Impacto de cada reset: produtos do catálogo que a recontagem ajustou, sobre o total do catálogo.
-	if body, err := fetch("stock_movement_items", "select=product_id,quantidade,stock_movements!inner(movement_date,tipo_origem)&stock_movements.tipo_origem=eq.recontagem&limit=5000"); err == nil {
+	// Impacto de cada reset: produtos do catálogo que a recontagem ajustou, sobre o total do
+	// catálogo, com o saldo antes (sistema) e depois (contado). Contagens ficam em stock_count_items;
+	// a abertura de 16/07 não tem contagem, só o movimento de entrada (antes = 0).
+	byDate := map[string]map[string]*ResetImpactProduct{}
+	add := func(d, pid string, before, after float64) {
+		name := productNames[pid]
+		if name == "" || before == after || len(d) < 10 {
+			return
+		}
+		d = d[:10]
+		if byDate[d] == nil {
+			byDate[d] = map[string]*ResetImpactProduct{}
+		}
+		byDate[d][pid] = &ResetImpactProduct{Name: name, Before: before, After: after}
+	}
+	counted := map[string]bool{}
+	if body, err := fetch("stock_count_items", "select=product_id,quantidade_sistema,quantidade_contada,stock_counts!inner(count_date)&limit=5000"); err == nil {
+		var items []struct {
+			ProductID interface{} `json:"product_id"`
+			Sistema   float64     `json:"quantidade_sistema"`
+			Contada   float64     `json:"quantidade_contada"`
+			Count     struct {
+				Date string `json:"count_date"`
+			} `json:"stock_counts"`
+		}
+		if json.Unmarshal(body, &items) == nil {
+			for _, it := range items {
+				if len(it.Count.Date) >= 10 {
+					counted[it.Count.Date[:10]] = true
+				}
+				add(it.Count.Date, fmt.Sprintf("%v", it.ProductID), it.Sistema, it.Contada)
+			}
+		}
+	}
+	if body, err := fetch("stock_movement_items", "select=product_id,quantidade,stock_movements!inner(movement_date,tipo,tipo_origem)&stock_movements.tipo_origem=eq.recontagem&stock_movements.tipo=eq.entrada&limit=5000"); err == nil {
 		var items []struct {
 			ProductID  interface{} `json:"product_id"`
 			Quantidade float64     `json:"quantidade"`
@@ -209,22 +250,21 @@ func (h *InventoryHandler) GetInventory(c *fiber.Ctx) error {
 			} `json:"stock_movements"`
 		}
 		if json.Unmarshal(body, &items) == nil {
-			changed := map[string]map[string]bool{}
 			for _, it := range items {
-				pid := fmt.Sprintf("%v", it.ProductID)
-				if it.Quantidade == 0 || len(it.Movement.MovementDate) < 10 || productNames[pid] == "" {
-					continue
+				if len(it.Movement.MovementDate) >= 10 && !counted[it.Movement.MovementDate[:10]] {
+					add(it.Movement.MovementDate, fmt.Sprintf("%v", it.ProductID), 0, it.Quantidade)
 				}
-				d := it.Movement.MovementDate[:10]
-				if changed[d] == nil {
-					changed[d] = map[string]bool{}
-				}
-				changed[d][pid] = true
-			}
-			for _, d := range result.ResetDates {
-				result.ResetImpacts = append(result.ResetImpacts, ResetImpact{Date: d, Changed: len(changed[d]), Total: len(productNames)})
 			}
 		}
+	}
+	for _, d := range result.ResetDates {
+		ri := ResetImpact{Date: d, Total: len(productNames), Products: []ResetImpactProduct{}}
+		for _, p := range byDate[d] {
+			ri.Products = append(ri.Products, *p)
+		}
+		sort.Slice(ri.Products, func(i, j int) bool { return ri.Products[i].Name < ri.Products[j].Name })
+		ri.Changed = len(ri.Products)
+		result.ResetImpacts = append(result.ResetImpacts, ri)
 	}
 
 	// DetalhesExcesso
