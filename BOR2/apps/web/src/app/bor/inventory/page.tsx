@@ -4,11 +4,11 @@ import { useMemo, useRef, useState } from 'react';
 import {
   Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { AlertCircle, Building2, ChevronDown, ChevronUp, DollarSign, Package, TrendingDown, TrendingUp, UserRound } from 'lucide-react';
+import { AlertCircle, ArrowRight, Building2, ChevronDown, ChevronUp, DollarSign, Package, TrendingDown, TrendingUp, UserRound } from 'lucide-react';
 import { useInventory } from '@/hooks/use-inventory';
 import { useFinancialStore } from '@/store/financial.store';
 import { InventorySkeleton } from '@/components/common/page-skeleton';
-import { Card, Kpi, Scope } from '@/components/common/insight-card';
+import { Card, Kpi, Scope, Sep } from '@/components/common/insight-card';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import { Tooltip as Tip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import type { DetalheExcesso } from '@/services/inventory.service';
@@ -159,6 +159,7 @@ export default function InventoryPage() {
   const [year, setYear] = useState(CURRENT_YEAR)
   const [month, setMonth] = useState<string>(ALL)
   const [chartW, setChartW] = useState(800)
+  const [resetHover, setResetHover] = useState<{ d: string; x: number; y: number } | null>(null)
   const drag = useDragScroll()
   const [openLot, setOpenLot] = useState<string | null>(null)
   // Job site da página inteira (IC-6) e o recorte do Limit Violations: só excesso ou toda retirada (IC-7).
@@ -255,6 +256,10 @@ export default function InventoryPage() {
   const scopeLabel = month === ALL ? yearStr : `${MONTHS[Number(month) - 1]} ${yearStr}`
   const resets = (data.reset_dates?.length ? data.reset_dates : data.reset_date ? [data.reset_date] : []).filter(d => d.startsWith(yearStr))
   const focus = month === ALL ? undefined : MONTHS_SHORT[Number(month) - 1]
+  // Impacto do reset: produtos que a recontagem ajustou sobre o catálogo (vai no rótulo do gráfico).
+  const impactOf = (d: string) => data.reset_impacts?.find(x => x.date === d)
+  const impactPct = (d: string) => { const i = impactOf(d); return i && i.total ? Math.round((i.changed / i.total) * 100) : null }
+  const hoverImpact = resetHover ? impactOf(resetHover.d) : undefined
   // Vermelho só para o excesso; a lista de todas as retiradas fica neutra.
   const tone = view === 'excess' ? 'text-red-600 dark:text-red-400' : 'text-foreground'
   const toneSoft = view === 'excess' ? 'text-red-500/80 dark:text-red-400/80' : 'text-muted-foreground'
@@ -286,6 +291,32 @@ export default function InventoryPage() {
           sub={`Taken after the lot limit, in ${excessLots} ${excessLots === 1 ? 'lot' : 'lots'}`} />
       </div>
 
+      {resetHover && hoverImpact && (
+        // Produtos que a recontagem ajustou: saldo do sistema antes e o contado depois.
+        <div className="pointer-events-none fixed z-50 w-max -translate-x-full whitespace-nowrap rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md"
+          style={{ left: resetHover.x - 8, top: resetHover.y + 12 }}>
+          <p className="mb-3 flex items-center justify-between gap-6">
+            <span className="font-semibold">Reset · {day(resetHover.d)}</span>
+            <span className="tabular-nums text-muted-foreground">{hoverImpact.changed} of {hoverImpact.total}<Sep />{impactPct(resetHover.d)}%</span>
+          </p>
+          <table>
+            <thead className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              <tr><th className="pb-1 text-left font-medium">Product</th><th className="pb-1 pl-5 text-center font-medium">Before</th><th className="px-1.5 pb-1" /><th className="pb-1 text-center font-medium">After</th></tr>
+            </thead>
+            <tbody className="tabular-nums">
+              {hoverImpact.products.map(p => (
+                <tr key={p.name} className="border-t border-border/50">
+                  <td className="py-1 pr-3">{p.name}</td>
+                  <td className="py-1 pl-5 text-center text-muted-foreground">{p.before}</td>
+                  <td className="px-1.5 py-1"><ArrowRight className="mx-auto h-3 w-3 text-muted-foreground" /></td>
+                  <td className={`py-1 text-center font-medium ${p.after < p.before ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{p.after}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       {/* O gráfico principal em cima, na largura toda; as violações embaixo. */}
       <div className="flex min-h-0 flex-1 flex-col gap-3">
         <Card className="min-h-0 flex-[3]" title={<><span className="max-sm:hidden">Monthly</span>Financial Impact<span className="max-sm:hidden"><Scope>{yearStr}</Scope></span></>}
@@ -300,7 +331,7 @@ export default function InventoryPage() {
             items: [
               { label: 'Within limit', color: COLORS.within, text: 'Material taken while the lot was still under its limit.' },
               { label: 'Excess', color: COLORS.excess, text: 'Material taken after the lot limit was already reached.' },
-              { label: 'Reset', text: 'A stock recount (the opening count, then later recounts): the dashed line marks the month and the label the day.' },
+              { label: 'Reset', text: 'A stock recount (the opening count, then later recounts): the dashed line marks the month and the label the day and its impact, the share of catalog products the recount had to adjust.' },
             ],
             note: 'Lots without a material template have no limit and are left out. Values follow the money visibility toggle.',
           }}>
@@ -315,7 +346,7 @@ export default function InventoryPage() {
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} width={44}
                   tickFormatter={(v: number) => (showFinancialData ? `$${Math.round(v / 1000)}k` : '')} />
-                <Tooltip animationDuration={500} content={<FinancialTip blur={blur} />} cursor={{ fill: 'var(--muted)', opacity: 0.5 }} />
+                <Tooltip animationDuration={500} content={resetHover ? () => null : <FinancialTip blur={blur} />} cursor={resetHover ? false : { fill: 'var(--muted)', opacity: 0.5 }} />
                 {/* A largura da barra do mês representa os dias dele: a linha do reset fica no ponto do dia
                     dentro da barra (dia 16 de 31 no meio, dia 25 de 30 a ~82%). A linha visível é desenhada no label. */}
                 {resets.map((r, i) => monthly.some(m => m.key === r.slice(5, 7)) && (
@@ -330,7 +361,11 @@ export default function InventoryPage() {
                         <g>
                           <line x1={x} x2={x} y1={y} y2={y + h} stroke="var(--muted-foreground)" strokeDasharray="3 3" strokeOpacity={0.7} />
                           {/* Estreito, os rótulos dos resets encostam: só a data, um abaixo do outro. */}
-                          <text x={x - 4} y={y + 10 + (chartW < 520 ? i * 12 : 0)} fontSize={10} textAnchor="end" fill="var(--muted-foreground)">{chartW < 520 ? day(r) : `Reset · ${day(r)}`}</text>
+                          {/* Data na primeira linha; o impacto do reset logo abaixo. No hover, os produtos ajustados. */}
+                          <text className="cursor-help" style={{ pointerEvents: "all" }} onMouseEnter={e => setResetHover({ d: r, x: e.clientX, y: e.clientY })} onMouseLeave={() => setResetHover(null)} x={x - 4} y={y + 10 + (chartW < 520 ? i * 24 : 0)} fontSize={10} textAnchor="end" fill="var(--muted-foreground)">
+                            {chartW < 520 ? day(r) : `Reset · ${day(r)}`}
+                            {impactPct(r) != null && <tspan x={x - 4} dy={12}>{impactPct(r)}%</tspan>}
+                          </text>
                         </g>
                       )
                     }} />
