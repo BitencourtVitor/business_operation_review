@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { fmtH, interpret } from "./_lib/interpret"
 import { EmployeeWeeksDialog } from "./_components/employee-weeks-dialog"
@@ -284,8 +284,9 @@ function RankTip({ active, payload, trends, highlight, supervisor }: {
  */
 type SortKey = "name" | "total" | "regular" | "overtime" | "share"
 
-function HoursTable({ label, rows, tip, defaultSort, isSup, onPick }: {
+function HoursTable({ label, rows, tip, hoursTip, defaultSort, isSup, onPick }: {
   label: string; rows: { name: string; regular: number; overtime: number }[]; tip?: (name: string) => React.ReactNode
+  hoursTip?: (name: string) => React.ReactNode // só sobre as colunas de horas (Total, Regular, Overtime)
   defaultSort: SortKey; isSup?: (name: string) => boolean; onPick?: (name: string) => void
 }) {
   const [hover, setHover] = useState<{ name: string; x: number; y: number } | null>(null)
@@ -336,17 +337,42 @@ function HoursTable({ label, rows, tip, defaultSort, isSup, onPick }: {
               onClick={onPick ? () => { setHover(null); onPick(o.name) } : undefined}
               onMouseMove={tip ? e => setHover({ name: o.name, x: e.clientX, y: e.clientY }) : undefined}>
               <td className="py-1.5 pr-2"><span className="inline-flex items-center gap-1">{o.name}{isSup?.(o.name) && <SupMark />}</span></td>
-              <td className="py-1.5 text-left font-medium tabular-nums">{fmtH(o.regular + o.overtime)}</td>
-              <td className="py-1.5 text-left tabular-nums">{fmtH(o.regular)}</td>
-              <td className="py-1.5 tabular-nums">{fmtH(o.overtime)}</td>
+              {([[fmtH(o.regular + o.overtime), "text-left font-medium"], [fmtH(o.regular), "text-left"], [fmtH(o.overtime), ""]] as const).map(([v, cls], i) => (
+                <td key={i} className={`py-1.5 tabular-nums ${cls} ${hoursTip ? "cursor-help" : ""}`}
+                  onMouseMove={hoursTip ? e => setHover({ name: o.name, x: e.clientX, y: e.clientY }) : undefined}
+                  onMouseLeave={hoursTip ? () => setHover(null) : undefined}>{v}</td>
+              ))}
               <td className="py-1.5 pe-3 tabular-nums text-red-500/70 dark:text-red-400/70">{pct(o.overtime, o.regular + o.overtime)}%</td>
             </tr>
           ))}
         </tbody>
       </table>
-      {tip && hover && (
-        <div className="pointer-events-none fixed z-50 -translate-y-full" style={{ left: hover.x - 272, top: hover.y - 8 }}>{tip(hover.name)}</div>
+      {(tip ?? hoursTip) && hover && (
+        <div className="pointer-events-none fixed z-50 -translate-y-full" style={{ left: hover.x - 272, top: hover.y - 8 }}>{(tip ?? hoursTip)!(hover.name)}</div>
       )}
+    </div>
+  )
+}
+
+/** Horas de uma obra por work type, mais horas primeiro (hover das colunas de horas). */
+function WorktypeTip({ name, worktypes }: { name: string; worktypes: Record<string, { regular: number; overtime: number }> }) {
+  const rows = Object.entries(worktypes).map(([w, h]) => ({ w: w || "No work type", ...h, total: h.regular + h.overtime }))
+    .filter(r => r.total > 0.005).sort((a, b) => b.total - a.total)
+  const all = rows.reduce((t, r) => t + r.total, 0)
+  return (
+    <div className="w-[264px] rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
+      <p className="truncate font-semibold">{name}</p>
+      <p className="mb-1 text-muted-foreground">Worktype distribution</p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 gap-y-0.5">
+        {rows.map(r => (
+          <Fragment key={r.w}>
+            <span className="truncate">{r.w}</span>
+            <span className="text-right tabular-nums">{fmtH(r.total)}</span>
+            <span className="text-right tabular-nums text-muted-foreground">{pct(r.total, all)}%</span>
+            {r.overtime > 0.005 && <span className="col-span-3 -mt-0.5 text-[11px] text-red-500/70 dark:text-red-400/70">{fmtH(r.regular)} regular + {fmtH(r.overtime)} OT</span>}
+          </Fragment>
+        ))}
+      </div>
     </div>
   )
 }
@@ -993,8 +1019,20 @@ export default function WorkforceProductivityPage() {
     const prevTotal = prev ? prev.regular + prev.overtime : 0
     return { ...p, prevName: prev?.name, prevShare: prevTotal > 0 ? pct(prev.overtime, prevTotal) : null }
   })
-  const topObras = sumBy(obras.filter(inPeriod), (o: ObraHours) => (o.lot ? `${o.jobsite} · ${o.lot}` : o.jobsite))
-    .sort((a, b) => b.regular - a.regular).slice(0, 10)
+  const obraName = (o: ObraHours) => (o.lot ? `${o.jobsite} · ${o.lot}` : o.jobsite)
+  const topObras = sumBy(obras.filter(inPeriod), obraName).sort((a, b) => b.regular - a.regular).slice(0, 10)
+  // Work types de cada obra no período, somados, para o hover das horas da tabela.
+  const worktypesOf = (name: string) => {
+    const out: Record<string, { regular: number; overtime: number }> = {}
+    for (const o of obras) {
+      if (!inPeriod(o) || obraName(o) !== name) continue
+      for (const [w, h] of Object.entries(o.worktypes ?? {})) {
+        const t = (out[w] ??= { regular: 0, overtime: 0 })
+        t.regular += h.regular; t.overtime += h.overtime
+      }
+    }
+    return out
+  }
   const ranking = sumBy(scopedPeople, (e: EmployeeHours) => e.employee)
     .filter(r => supFilter === "all" || isSup(r.name) === (supFilter === "sup"))
     .sort((a, b) => b.overtime - a.overtime || b.regular - a.regular)
@@ -1034,16 +1072,16 @@ export default function WorkforceProductivityPage() {
         items: [
           { label: "Total", text: "Regular plus overtime." },
           { label: "Regular", color: COLORS.regular, text: "Hours within the weekly 40 h." },
-          { label: "Overtime", color: COLORS.overtime, text: "Hours past the weekly 40 h, plus weekends." },
+          { label: "Overtime", color: COLORS.overtime, text: "Hours worked past 40 in the week (Sunday to Saturday), as in QuickBooks Time." },
           { label: "OT %", text: "Share of the job site's hours that were overtime." },
         ],
-        note: "Hours logged at a job site without a lot are spread across its lots.",
+        note: "Hours logged at a job site without a lot are spread across its lots. Hover the hours to see them by work type.",
         action: "Click a column title to sort; click again to flip, and once more to go back.",
       }}>
       {topObras.length === 0 ? (
         <p className="py-8 text-center text-xs text-muted-foreground">No hours in this period.</p>
       ) : (
-        <HoursTable label="Job site" rows={topObras} defaultSort="regular" />
+        <HoursTable label="Job site" rows={topObras} defaultSort="regular" hoursTip={name => <WorktypeTip name={name} worktypes={worktypesOf(name)} />} />
       )}
     </Card>
   )
@@ -1120,7 +1158,7 @@ export default function WorkforceProductivityPage() {
             what: `Hours worked on ${typeLabel.toLowerCase()} each ${granularity === "month" ? "month" : "pay period"}, split into regular and overtime.`,
             items: [
               { label: "Regular", color: COLORS.regular, text: "Monday to Friday hours up to 40 h in the week." },
-              { label: "Overtime", color: COLORS.overtime, text: "Monday to Friday hours past 40 h in the week, plus every weekend hour." },
+              { label: "Overtime", color: COLORS.overtime, text: "Hours worked past 40 in the week (Sunday to Saturday), as in QuickBooks Time." },
             ],
             note: "Every work type counts here; the ones left out in the settings only leave the building labor budget. Same rule as QuickBooks Time: the week runs Sunday to Saturday and overtime is every hour worked past 40 in the week, weekends included as normal days. Time off (Sick, Holiday) and unpaid lunch do not count; paid breaks do. The dashed line is the no-overtime limit: 8 h for every weekday each person logged hours in the period.",
             action: "Hover a bar for the overtime share and how it moved from the period before. Click it to filter the page by that period.",
@@ -1142,7 +1180,7 @@ export default function WorkforceProductivityPage() {
             items: [
               { label: "Total", text: "Regular plus overtime." },
               { label: "Regular", color: COLORS.regular, text: "Hours within the weekly 40 h." },
-              { label: "Overtime", color: COLORS.overtime, text: "Hours past the weekly 40 h, plus weekends." },
+              { label: "Overtime", color: COLORS.overtime, text: "Hours worked past 40 in the week (Sunday to Saturday), as in QuickBooks Time." },
               { label: "OT %", text: "Share of the employee's hours that were overtime." },
               { label: "Shield", text: "Supervisor, as marked in the settings. Their hours count like anyone else's." },
             ],

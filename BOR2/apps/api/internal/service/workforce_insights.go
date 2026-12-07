@@ -34,6 +34,13 @@ type ObraHours struct {
 	IsBuilding bool    `json:"isBuilding"`
 	Regular    float64 `json:"regular"`
 	Overtime   float64 `json:"overtime"`
+	// Por work type, para o hover da tabela de job sites ("" = lançado sem work type).
+	Worktypes map[string]*WorktypeHours `json:"worktypes"`
+}
+
+type WorktypeHours struct {
+	Regular  float64 `json:"regular"`
+	Overtime float64 `json:"overtime"`
 }
 
 // EmployeeHours é a soma de uma pessoa num período, separada por tipo de obra (prédio ou não),
@@ -206,11 +213,18 @@ func (s *WorkforceInsightsService) Overview(ctx context.Context, company string,
 		k := p + "|" + h.Jobsite + "|" + obra
 		o := obras[k]
 		if o == nil {
-			o = &ObraHours{Period: p, Jobsite: h.Jobsite, Lot: obra, IsBuilding: buildings[linkKey(h.Jobsite, obra)]}
+			o = &ObraHours{Period: p, Jobsite: h.Jobsite, Lot: obra, IsBuilding: buildings[linkKey(h.Jobsite, obra)], Worktypes: map[string]*WorktypeHours{}}
 			obras[k] = o
 		}
 		o.Regular += h.Regular
 		o.Overtime += h.Overtime
+		w := o.Worktypes[h.Worktype]
+		if w == nil {
+			w = &WorktypeHours{}
+			o.Worktypes[h.Worktype] = w
+		}
+		w.Regular += h.Regular
+		w.Overtime += h.Overtime
 	}
 	out := &InsightsOverview{Periods: periods, Obras: make([]ObraHours, 0, len(obras)), Employees: make([]EmployeeHours, 0, len(people)), Sites: make([]SiteOption, 0, len(sites)), Lots: make([]string, 0, len(lots))}
 	for l := range lots {
