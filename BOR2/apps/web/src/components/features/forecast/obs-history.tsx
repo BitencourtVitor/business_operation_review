@@ -1,7 +1,7 @@
 "use client"
 
 import { useAddForecastObs, useEditForecastObs, useForecastObs, useRemoveForecastObs } from "@/hooks/use-forecast"
-import { FileClock, Gauge, CodeXml, Loader2, MessageSquareText, Pencil, SendHorizontal, Trash2, User, Users, X } from "lucide-react"
+import { FileClock, Gauge, CodeXml, Loader2, MessageSquareText, ArrowLeftToLine, Pencil, SendHorizontal, Trash2, User, Users } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/store/auth.store"
 import type { ForecastObsEntry } from "@bor2/shared"
@@ -229,7 +229,8 @@ export function ObsHistoryPanel({
           className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           aria-label="Close comments"
         >
-          <X className="h-3.5 w-3.5" />
+          {/* Recolher o painel para a esquerda, para dentro do modal; não é o X de fechar o modal. */}
+          <ArrowLeftToLine className="h-3.5 w-3.5" />
         </button>
       </div>
 
