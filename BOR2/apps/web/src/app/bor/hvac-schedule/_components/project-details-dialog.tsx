@@ -1,9 +1,12 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import {
-  Activity, AlertTriangle, Ban, CheckCircle2, Clock, Layers, MapPin, Settings, ShieldCheck, Workflow, XCircle,
+  Activity, AlertTriangle, Ban, CheckCircle2, Clock, Layers, MapPin, MessageSquareText, Settings, ShieldCheck, Workflow, XCircle,
 } from "lucide-react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { ObsCredit, ObsHistoryPanel } from "@/components/features/forecast/obs-history"
+import { cn } from "@/lib/utils"
 import { formatDate, situationOf, type ProjectStages, type Situation, type Stage } from "../_lib/stages"
 import { Tip } from "./tip"
 
@@ -38,23 +41,31 @@ export function ProjectDetailsDialog({
   const p = lot.project
   const sit = SITUATION[situationOf(lot)]
   const permit = p.permit ?? []
+  // Comentários da obra: os mesmos do Forecast da Framing (forecast_obs_history), na coluna ao lado.
+  const [comments, setComments] = useState(false)
+  useEffect(() => { if (!open) setComments(false) }, [open])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[500px]">
+      <DialogContent className={cn(
+        "flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:flex-row", // mesma altura do painel de comentários (85vh), senão sobra um vão embaixo dele
+        comments ? "sm:w-[820px] sm:max-w-[820px] sm:[&>[data-slot=dialog-close]]:right-[328px]" : "sm:max-w-[500px]",
+      )}>
         <DialogTitle className="sr-only">Project details: {lotLabel}</DialogTitle>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
 
         {/* Cabeçalho: faixa de progresso e a identidade da obra. */}
         <div className="shrink-0 border-b">
           <div className="h-1 w-full bg-muted">
             <div className="h-full bg-primary transition-[width] duration-500" style={{ width: `${lot.percent}%` }} />
           </div>
-          {/* A engrenagem das configurações, ao lado do botão de fechar. */}
+          {/* A engrenagem das configurações, colada no X de fechar: mesmo topo e mesmo tamanho (size-7),
+              4 px à esquerda dele. Com os comentários abertos, o X vai para o fim da coluna da obra. */}
           <Tip text="Project settings">
             <button
               onClick={onSettings}
               aria-label="Project settings"
-              className="absolute top-3 right-10 flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className={`absolute top-2 flex size-7 ${comments ? "right-10 sm:right-[360px]" : "right-10"} items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground`}
             >
               <Settings className="h-4 w-4" />
             </button>
@@ -83,6 +94,30 @@ export function ProjectDetailsDialog({
         </div>
 
         <div className="flex-1 space-y-6 overflow-y-auto p-5">
+          <section>
+            <SectionLabel icon={<MessageSquareText className="h-3.5 w-3.5 text-muted-foreground" />}>Comments</SectionLabel>
+            {/* O comentário mais recente e o caminho para a conversa inteira, como no Forecast. */}
+            <div className="rounded-lg border bg-muted/40 px-3 py-2.5 text-sm leading-relaxed">
+              {p.obs?.trim()
+                ? <p className="whitespace-pre-wrap">{p.obs}</p>
+                : <p className="text-muted-foreground">No comments on this job yet.</p>}
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <ObsCredit author={p.obsAuthor} role={p.obsRole} at={p.obsAt} />
+                <button
+                  type="button"
+                  onClick={() => setComments(v => !v)}
+                  className={cn(
+                    "ml-auto flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide transition-colors",
+                    comments ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <MessageSquareText className="h-3 w-3" />
+                  {p.obs?.trim() ? "Comments" : "Write one"}
+                </button>
+              </div>
+            </div>
+          </section>
+
           <section>
             <SectionLabel icon={<Layers className="h-3.5 w-3.5 text-muted-foreground" />}>Stages</SectionLabel>
             <div className="flex flex-col gap-2">
@@ -136,7 +171,9 @@ export function ProjectDetailsDialog({
             )}
           </section>
         </div>
+        </div>
 
+        {comments && <ObsHistoryPanel projectId={p.id} open onClose={() => setComments(false)} />}
       </DialogContent>
     </Dialog>
   )
