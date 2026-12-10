@@ -119,7 +119,7 @@ function RoutineForm({ b, routine, onDone }: { b: TeamBoard; routine: TeamRoutin
         {manager && (
           <Field label="Who does it">
             <IconSelect icon={User} value={f.userId} onChange={v => set("userId", v)}
-              options={b.members.filter(m => m.role !== "manager").map(m => ({ value: m.userId, label: m.name }))} />
+              options={b.members.filter(m => m.role !== "manager").map(m => ({ value: m.userId, label: m.name }))} empty="No one on the team yet. Add people in Preferences first." />
           </Field>
         )}
         <Field label="Company">

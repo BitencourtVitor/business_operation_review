@@ -3,6 +3,7 @@
 import { ArrowRight, CalendarClock, CircleCheck, Clock, TriangleAlert } from "lucide-react"
 import type { TeamBoard, TeamTask } from "@/services/team-planner.service"
 import { fmtShort, hours, origin } from "../_lib/plan"
+import { EmptyView } from "./empty-view"
 
 // Entregas do período: o que foi concluído, o que atrasou e quanto tempo levou
 // (a pergunta do Diego que o quadro e a grade não respondem). Tudo sai das
@@ -60,13 +61,13 @@ export function Deliveries({ b, tasks, from, to, now, onOpen }: {
       </div>
       {/* items-start + max-h-full: cada bloco tem a altura do conteúdo e só rola quando passa do espaço. */}
       <div className="grid min-h-0 flex-1 grid-rows-2 items-start gap-3 xl:grid-cols-2 xl:grid-rows-1">
-        <Table title="Late now" icon={<TriangleAlert className="h-4 w-4 text-red-600 dark:text-red-400" />} items={overdue} onOpen={onOpen} b={b} cols={[
+        <Table title="Late now" empty={{ icon: CircleCheck, title: "Nothing late", text: "Every open task is within its due date." }} icon={<TriangleAlert className="h-4 w-4 text-red-600 dark:text-red-400" />} items={overdue} onOpen={onOpen} b={b} cols={[
           { label: "Person", cell: name },
           { label: "Due", align: "text-center", cell: t => fmtShort(t.dueDate!) },
           { label: "Late by", cell: t => <span className="font-medium text-red-600 dark:text-red-400">{lateBy(t)}d</span>, align: "text-center" },
           { label: "Estimated", cell: t => hours(t.estHours), align: "text-center" },
         ]} />
-        <Table title="Delivered in this period" icon={<CircleCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />} items={done} onOpen={onOpen} b={b} cols={[
+        <Table title="Delivered in this period" empty={{ icon: Clock, title: "Nothing delivered yet", text: "Tasks marked as Done in this period show up here." }} icon={<CircleCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />} items={done} onOpen={onOpen} b={b} cols={[
           { label: "Person", cell: name },
           // Prazo e entrega em colunas próprias, centralizadas, sem linha entre as duas;
           // a seta fica na divisa (arrow: true na coluna do prazo).
@@ -88,13 +89,13 @@ type Col = { label: string; cell: (t: TeamTask) => React.ReactNode; align?: stri
 // com o que muda de uma tabela para a outra. Cada coluna de dado tem a largura
 // do conteúdo (w-px + nowrap: nome inteiro, sem reticências) e a tarefa fica com
 // o resto. Cabeçalho fixo; o corpo rola.
-function Table({ b, title, icon, items, cols, onOpen }: {
-  b: TeamBoard; title: string; icon: React.ReactNode; items: TeamTask[]; cols: Col[]; onOpen: (t: TeamTask) => void
+function Table({ b, title, icon, empty, items, cols, onOpen }: {
+  b: TeamBoard; title: string; icon: React.ReactNode; empty: { icon: React.ElementType; title: string; text: string }; items: TeamTask[]; cols: Col[]; onOpen: (t: TeamTask) => void
 }) {
   return (
     <section className="flex max-h-full min-h-0 flex-col overflow-hidden rounded-xl border bg-card">
       <h2 className="flex shrink-0 items-center gap-2 border-b bg-muted px-3 py-2.5 text-sm font-semibold">{icon}{title}</h2>
-      {items.length === 0 ? <p className="py-6 text-center text-xs text-muted-foreground">Nothing here.</p> : (
+      {items.length === 0 ? <EmptyView compact icon={empty.icon} title={empty.title} text={empty.text} /> : (
         <div className="min-h-0 flex-1 overflow-auto">
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))] text-left text-[11px] text-muted-foreground uppercase">

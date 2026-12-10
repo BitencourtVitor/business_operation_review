@@ -51,7 +51,7 @@ export function TaskDialog({ b, task, askBlock = false, onClose }: {
             {b.me.role !== "member" && (
               <Field label="Assigned to">
                 <IconSelect icon={User} value={f.assigneeId} onChange={v => set("assigneeId", v)}
-                  options={b.members.map(m => ({ value: m.userId, label: m.name }))} />
+                  options={b.members.map(m => ({ value: m.userId, label: m.name }))} empty="No one on the team yet. Add people in Preferences first." />
               </Field>
             )}
             <Field label="Company">

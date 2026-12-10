@@ -79,7 +79,7 @@ function People({ b, open, setOpen }: { b: TeamBoard; open: boolean; setOpen: (v
           <div className="grid gap-3 sm:grid-cols-[4fr_4fr_3fr]">
             <Field label="Person">
               <IconSelect icon={User} value={who} onChange={setWho}
-                options={candidates.map(p => ({ value: p.userId, label: p.name }))} />
+                options={candidates.map(p => ({ value: p.userId, label: p.name }))} empty="No BOR user left to add. Create the user in Settings > Users first." />
             </Field>
             <Field label="Companies">
               <IconMultiSelect icon={Building2} value={companies} onChange={setCompanies} options={COMPANY_OPTIONS} />
@@ -187,7 +187,7 @@ function Absences({ b, open, setOpen }: { b: TeamBoard; open: boolean; setOpen: 
           <div className="grid gap-3 sm:grid-cols-[7fr_3fr]">
             <Field label="Who">
               <IconSelect icon={User} value={f.userId} onChange={v => setF(p => ({ ...p, userId: v }))}
-                options={people.map(m => ({ value: m.userId, label: m.name }))} />
+                options={people.map(m => ({ value: m.userId, label: m.name }))} empty="No one on the team yet. Add people above first." />
             </Field>
             <Field label="Type">
               <IconSelect<AbsenceKind> icon={ABSENCE_KINDS.find(k => k.value === f.kind)!.Icon} value={f.kind}

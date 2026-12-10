@@ -71,9 +71,10 @@ export function LoadPanel({ b, person, onPerson }: { b: TeamBoard; person: strin
     <section className="flex min-h-0 flex-[0_1_auto] flex-col gap-2 rounded-xl border bg-card p-3">
       <header className="flex shrink-0 items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">{team ? "Team Load" : "My Capacity"}</h2>
-        {team && <span className="text-[11px] text-muted-foreground">Click to filter</span>}
+        {team && rows.length > 0 && <span className="text-[11px] text-muted-foreground">Click to filter</span>}
       </header>
       <div className="grid min-h-0 flex-1 content-start gap-2 overflow-y-auto">
+      {rows.length === 0 && <p className="py-2 text-center text-xs text-muted-foreground">No one on the team yet.</p>}
       {rows.map(l => (
         <LoadBar
           key={l.userId} l={l}
@@ -100,7 +101,7 @@ export function RoutinesPanel({ b, day, person }: { b: TeamBoard; day: string; p
     <section className="flex min-h-0 flex-[0_1_auto] flex-col gap-2 rounded-xl border bg-card p-3">
       <header className="flex shrink-0 items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">Routines for {fmtShort(day)}</h2>
-        <span className="text-[11px] text-muted-foreground tabular-nums">{done} of {items.length} done</span>
+        {items.length > 0 && <span className="text-[11px] text-muted-foreground tabular-nums">{done} of {items.length} done</span>}
       </header>
       {/* -mx-2: a linha ganha fundo no hover, e o texto continua alinhado ao título do bloco. */}
       <div className="-mx-2 grid min-h-0 flex-1 content-start gap-0.5 overflow-y-auto">

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
-  Building2, CalendarDays, CircleCheck, Flag, Kanban, ListFilter, Plus, Settings2, User, X,
+  Building2, CalendarDays, CircleCheck, CloudOff, Flag, Kanban, ListFilter, Lock, Plus, RotateCw, Settings2, User, Users, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
@@ -26,6 +26,7 @@ import { TaskDialog } from "./_components/task-dialog"
 import { TeamDialog } from "./_components/team-dialog"
 import { OccurrenceDialog } from "./_components/occurrence-dialog"
 import { BalanceTips } from "./_components/balance-tips"
+import { EmptyView } from "./_components/empty-view"
 import { Deliveries } from "./_components/deliveries"
 import { LoadPanel, RoutinesPanel } from "./_components/side-panels"
 
@@ -48,7 +49,7 @@ export default function TeamPlannerPage() {
   const [occ, setOcc] = useState<{ routineId: string; date: string } | null>(null)
 
   // A pessoa vê na hora o que o gestor acabou de atribuir.
-  const { data: b, isLoading, error } = useQuery({
+  const { data: b, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["team-planner", period.from, period.to],
     queryFn: () => teamPlannerService.board(period.from, period.to),
     refetchInterval: 30_000,
@@ -78,8 +79,11 @@ export default function TeamPlannerPage() {
   if (error || !b) {
     const forbidden = (error as { statusCode?: number } | null)?.statusCode === 403
     return (
-      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-        {forbidden ? "You are not on a team in the Team Planner yet. Ask the manager to add you." : "Could not load the Team Planner."}
+      <div className="flex h-full items-center justify-center [&>*]:max-w-lg">
+        {forbidden
+          ? <EmptyView icon={Lock} title="You are not on a team yet" text="Ask the manager to add you in Team Planner Preferences." />
+          : <EmptyView icon={CloudOff} title="Could not load the Team Planner" text="The server did not answer. Check your connection and try again."
+              action={<Button variant="outline" disabled={isFetching} onClick={() => refetch()}><RotateCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> Try again</Button>} />}
       </div>
     )
   }
@@ -87,6 +91,23 @@ export default function TeamPlannerPage() {
   const team = b.me.role !== "member"
   const label = periodLabel(grain, period)
   const isCurrent = contains(period, now)
+  // Os vazios da página. Sem equipe: o próximo passo é montar a equipe (gestor).
+  // Com filtro e sem resultado: limpar o filtro. Sem nada no período: criar.
+  const noTeam = !b.members.some(m => m.role !== "manager")
+  const filtering = !!(person || company || urgency)
+  const clearFilters = () => { setPerson(""); setCompany(""); setUrgency("") }
+  const nothing = tasks.length === 0 && routineItems.length === 0
+  const emptyMain = noTeam ? (
+    <EmptyView icon={Users} title="No one on the team yet"
+      text={b.me.role === "manager" ? "Add the people who work here in Preferences. Their tasks, routines and hours show up on this page." : "The manager has not set up the team yet."}
+      action={b.me.role === "manager" && <Button onClick={() => setDialog("team")}><Settings2 className="h-4 w-4" /> Open Preferences</Button>} />
+  ) : filtering && nothing ? (
+    <EmptyView icon={ListFilter} title="Nothing matches these filters" text={`No task or routine in ${label} with the filters on.`}
+      action={<Button variant="outline" onClick={clearFilters}><X className="h-4 w-4" /> Clear filters</Button>} />
+  ) : nothing && view === "board" ? (
+    <EmptyView icon={Kanban} title={`Nothing planned for ${label}`} text="Create a task or add a routine in Preferences; they show up here."
+      action={<Button onClick={() => setOpen({ task: null })}><Plus className="h-4 w-4" /> New task</Button>} />
+  ) : null
 
   return (
     <>
@@ -99,6 +120,8 @@ export default function TeamPlannerPage() {
               {team ? "What the team is doing, and who has time for more." : "Only your own work: assigned to you or created by you."}
             </p>
           </div>
+          {/* Sem equipe, nada de período, visões, filtros nem nova tarefa: só as Preferences, que é por onde se começa. */}
+          {!noTeam && <>
           <PeriodNav
             grain={grain} label={label} isCurrent={isCurrent}
             onGrain={g => { setGrain(g); setPeriod(periodOf(g, now)) }}
@@ -115,6 +138,7 @@ export default function TeamPlannerPage() {
           {team && <BalanceTips b={b} period={period} now={now} />}
           <Filters team={team} b={b} person={person} setPerson={setPerson} company={company} setCompany={setCompany}
             urgency={urgency} setUrgency={setUrgency} />
+          </>}
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger render={<Button size="icon" variant="outline" aria-label="Team Planner preferences" onClick={() => setDialog("team")} />}>
@@ -123,18 +147,20 @@ export default function TeamPlannerPage() {
               <TooltipContent side="bottom">Preferences</TooltipContent>
             </Tooltip>
           </TooltipProvider>
-          <Button onClick={() => setOpen({ task: null })}><Plus className="h-4 w-4" /> New task</Button>
+          {!noTeam && <Button onClick={() => setOpen({ task: null })}><Plus className="h-4 w-4" /> New task</Button>}
         </div>
 
         <div className="flex min-h-0 flex-1 gap-4 max-lg:flex-col max-lg:overflow-y-auto">
+          {!noTeam && (<>
           {/* Cada bloco ocupa o que o conteúdo pede; se os dois não cabem, encolhem na proporção do tamanho e rolam por dentro. */}
           <aside className="flex shrink-0 flex-col gap-4 lg:min-h-0 lg:w-72">
             <LoadPanel b={b} person={person} onPerson={setPerson} />
             <RoutinesPanel b={b} day={isCurrent ? now : period.from} person={team ? person : b.me.userId} />
           </aside>
+          </>)}
 
           <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-            {view === "deliveries" ? (
+            {emptyMain ?? (view === "deliveries" ? (
               <Deliveries b={b} tasks={tasks} from={period.from} to={period.to} now={now} onOpen={t => setOpen({ task: t })} />
             ) : view === "calendar" ? (
               <CapacityGrid b={b} period={period} now={now} tasks={tasks} person={team ? person : ""} onPerson={team ? id => setPerson(p => p === id ? "" : id) : undefined} onOpen={t => setOpen({ task: t })} onStatus={changeStatus} onOccurrence={(routineId, date) => setOcc({ routineId, date })} />
@@ -181,7 +207,7 @@ export default function TeamPlannerPage() {
                   )
                 })}
               </div>
-            )}
+            ))}
           </main>
         </div>
       </div>

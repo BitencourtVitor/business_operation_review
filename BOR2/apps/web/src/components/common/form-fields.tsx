@@ -66,9 +66,14 @@ export function DateInput({ icon: Icon, value, onChange, defaultOpen = false }: 
 }
 
 /** Escolha de uma lista curta, com o ícone do campo no gatilho; a opção pode trazer o próprio ícone. */
-export function IconSelect<T extends string>({ icon: Icon, value, onChange, options, className }: {
+/** A lista aberta sem opção: diz o porquê em vez de abrir uma caixa vazia. */
+function NoOptions({ text }: { text: string }) {
+  return <p className="px-2 py-1.5 text-xs text-muted-foreground">{text}</p>
+}
+
+export function IconSelect<T extends string>({ icon: Icon, value, onChange, options, className, empty = "Nothing to choose yet." }: {
   icon: React.ElementType; value: T; onChange: (v: T) => void
-  options: { value: T; label: string; Icon?: React.ElementType }[]; className?: string
+  options: { value: T; label: string; Icon?: React.ElementType }[]; className?: string; empty?: string
 }) {
   return (
     <Select value={value} onValueChange={v => v && onChange(v as T)}>
@@ -79,6 +84,7 @@ export function IconSelect<T extends string>({ icon: Icon, value, onChange, opti
         </span>
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false}>
+        {options.length === 0 && <NoOptions text={empty} />}
         {options.map(o => (
           <SelectItem key={o.value} value={o.value}>
             {o.Icon && <o.Icon className="h-4 w-4 text-muted-foreground" />}{o.label}
@@ -113,9 +119,9 @@ export function NumberInput({ icon: Icon, value, onChange, min = 0, max, step = 
 }
 
 /** Várias escolhas de uma lista curta: o gatilho mostra o nome de uma só, ou "N selected". */
-export function IconMultiSelect({ icon: Icon, value, onChange, options, placeholder = "Choose", className, disabled }: {
+export function IconMultiSelect({ icon: Icon, value, onChange, options, placeholder = "Choose", className, disabled, empty = "Nothing to choose yet." }: {
   icon: React.ElementType; value: string[]; onChange: (v: string[]) => void
-  options: { value: string; label: string }[]; placeholder?: string; className?: string; disabled?: boolean
+  options: { value: string; label: string }[]; placeholder?: string; className?: string; disabled?: boolean; empty?: string
 }) {
   const labels = options.filter(o => value.includes(o.value)).map(o => o.label).join(", ")
   const shown = value.length > 1 ? `${value.length} selected` : labels
@@ -130,6 +136,7 @@ export function IconMultiSelect({ icon: Icon, value, onChange, options, placehol
         </span>
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false} className="w-auto min-w-(--anchor-width)">
+        {options.length === 0 && <NoOptions text={empty} />}
         {options.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
       </SelectContent>
     </Select>
