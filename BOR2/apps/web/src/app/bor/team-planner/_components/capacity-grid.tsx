@@ -111,10 +111,11 @@ export function CapacityGrid({ b, period, now, tasks, person, onPerson, onOpen, 
     )
   }
 
-  // Sem flex-1: o quadro tem a altura do conteúdo e só rola quando passa do espaço.
+  // Visão da equipe: o quadro ocupa a altura toda, mesmo com pouca demanda, e rola
+  // por dentro quando passa. (Só a visão do funcionário, acima, segue o conteúdo.)
   return (
-    <div {...drag} data-grid-scroll className="min-h-0 cursor-grab overflow-auto rounded-xl border bg-card select-none">
-      <table className="w-full table-fixed border-separate border-spacing-0 text-left">
+    <div {...drag} data-grid-scroll className="min-h-0 flex-1 cursor-grab overflow-auto rounded-xl border bg-card select-none">
+      <table className="h-full w-full table-fixed border-separate border-spacing-0 text-left">
         <thead>
           <tr>
             {!solo && <th data-names className={`sticky top-0 left-0 z-30 ${NAME_W} ${LINE} ${FRAME} px-3 py-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase`}>
@@ -129,14 +130,14 @@ export function CapacityGrid({ b, period, now, tasks, person, onPerson, onOpen, 
           </tr>
         </thead>
         <tbody>
-          {people.map((m, i) => {
+          {people.map(m => {
             const cells = days.map(d => ({ d, ...cellOf(m, d) }))
             const used = cells.reduce((s, c) => s + c.used, 0), cap = cells.reduce((s, c) => s + c.cap, 0)
             const pct = cap ? Math.round(used / cap * 100) : used ? 999 : 0
             const tall = cells.some(c => c.dayTasks.length + c.routines.length > limit)
             const expanded = solo || open.has(m.userId)
-            // A última pessoa não leva linha embaixo quando há rodapé (ele já traz a dele).
-            const line = i === people.length - 1 && people.length > 1 ? "border-r last:border-r-0" : LINE
+            // Toda pessoa leva linha embaixo: a linha de enchimento separa a última do rodapé.
+            const line = LINE
             return (
               <tr key={m.userId}>
                 {/* O nome no alto; no pé, o Show all da linha inteira (no lugar do "+N more" de cada dia). */}
@@ -168,6 +169,12 @@ export function CapacityGrid({ b, period, now, tasks, person, onPerson, onOpen, 
               </tr>
             )
           })}
+          {/* Linha de enchimento: com pouca gente, a grade (coluna dos nomes e as
+              linhas dos dias) desce até o rodapé em vez de parar no meio do quadro. */}
+          <tr className="h-full" aria-hidden>
+            <th className={`sticky left-0 z-10 ${NAME_W} border-r ${FRAME}`} />
+            {days.map(d => <td key={d} className={`${DAY_W} border-r last:border-r-0 ${d === now ? "bg-primary/5" : ""}`} />)}
+          </tr>
           {people.length > 1 && (
             // O total da equipe fica congelado no rodapé, como o cabeçalho no topo.
             <tr>
