@@ -89,7 +89,7 @@ function SelectContent({
           <SelectScrollUpButton />
           {/* The gutter the items' rounded corners are drawn for — without it
               they square off against the popup edge. */}
-          <SelectPrimitive.List className="p-1">{children}</SelectPrimitive.List>
+          <SelectPrimitive.List className="flex flex-col gap-0.5 p-1">{children}</SelectPrimitive.List>
           <SelectScrollDownButton />
         </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>

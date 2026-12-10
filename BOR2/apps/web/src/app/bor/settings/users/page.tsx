@@ -28,7 +28,7 @@ import { Toolbox,
   Eye, FileCheck, Gauge,
   CodeXml, Crown, KeyRound, Loader2,
   Network, Package, Pencil, Plus, Ruler, Search,
-  Settings, ShieldAlert, ShieldCheck, Trash2,
+  Settings, ShieldAlert, ShieldCheck, SquareKanban, Trash2,
   User, UserCheck, UserCog, UserPlus, Users, Wrench,
 } from "lucide-react"
 import type { UserWithPermissions, PermissionLevel } from "@/services/settings.service"
@@ -101,6 +101,7 @@ const PERMISSION_GROUPS: PermGroup[] = [
       { key: "hvac_maintenance", label: "HVAC Maintenance",       icon: Toolbox          },
       { key: "ofi",        label: "Operational Index", icon: BarChart2 },
       { key: "accounting", label: "Accounting",        icon: Banknote  },
+      { key: "team_planner", label: "Team Planner",    icon: SquareKanban },
     ],
   },
   {

@@ -12,18 +12,16 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput,
 } from "@/components/ui/input-group"
-import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
   hvacMaintenanceService, type MaintenanceContract, type MaintenanceInput, type MaintenanceInvoice,
 } from "@/services/hvac-maintenance.service"
+import { DateInput, Field, FieldInput as IconInput } from "@/components/common/form-fields"
 import { Comments } from "./comments"
 import { Fold } from "./fold"
 import { amountText, fmtDate, maskAmount, maskPhone, money, moneyOf, SEASONS, useMoneyBlur } from "../_lib/contract"
@@ -355,57 +353,6 @@ function Section({ title, className = "", aside, children }: {
       </div>
       {children}
     </section>
-  )
-}
-
-function Field({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
-  return (
-    <div className={`grid gap-1.5 ${className ?? ""}`}>
-      <Label className="text-xs">{label}</Label>
-      {children}
-    </div>
-  )
-}
-
-function IconInput({ icon: Icon, onChange, ...props }: { icon: React.ElementType; onChange: (v: string) => void } & Omit<React.ComponentProps<"input">, "onChange">) {
-  return (
-    <InputGroup>
-      <InputGroupAddon><Icon /></InputGroupAddon>
-      <InputGroupInput {...props} onChange={e => onChange(e.target.value)} />
-    </InputGroup>
-  )
-}
-
-/** Campo de data: ícone do que a data é, calendário ao clicar, limpar dentro do campo. */
-function DateInput({ icon: Icon, value, onChange, defaultOpen = false }: {
-  icon: React.ElementType; value: string | null; onChange: (v: string | null) => void; defaultOpen?: boolean
-}) {
-  const [open, setOpen] = useState(defaultOpen)
-  const date = value ? new Date(`${value}T12:00:00`) : undefined
-  return (
-    <InputGroup>
-      <InputGroupAddon><Icon /></InputGroupAddon>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger className="h-full flex-1 px-1.5 text-left text-sm tabular-nums outline-none">
-          {value ? fmtDate(value) : <span className="text-muted-foreground">Pick a date</span>}
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto p-0" positionerStyle={{ width: "auto" }}>
-          <Calendar
-            mode="single" selected={date} defaultMonth={date}
-            onSelect={d => {
-              if (!d) return
-              onChange(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)
-              setOpen(false)
-            }}
-          />
-        </PopoverContent>
-      </Popover>
-      {value && (
-        <InputGroupAddon align="inline-end">
-          <InputGroupButton size="icon-xs" aria-label="Clear date" onClick={() => onChange(null)}><X /></InputGroupButton>
-        </InputGroupAddon>
-      )}
-    </InputGroup>
   )
 }
 

@@ -6,8 +6,9 @@ const DRAG_THRESHOLD = 5
 /**
  * Clicar e arrastar no quadro: na horizontal rola o quadro inteiro, na vertical
  * só a coluna onde o arraste começou (o elemento com `data-lane-scroll` dentro
- * da `section` sob o cursor). Clique sem arraste segue para o cartão; depois de
- * um arraste, o clique que o navegador dispara ao soltar é engolido.
+ * da `section` sob o cursor) ou, sem coluna, o próprio quadro. Clique sem
+ * arraste segue para o cartão; depois de um arraste, o clique que o navegador
+ * dispara ao soltar é engolido.
  */
 export function useDragScroll<T extends HTMLElement>() {
   const ref = useRef<T>(null)
@@ -17,7 +18,7 @@ export function useDragScroll<T extends HTMLElement>() {
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || e.pointerType !== "mouse" || !ref.current) return
     const lane = (e.target as HTMLElement).closest("section")?.querySelector<HTMLElement>("[data-lane-scroll]") ?? null
-    drag.current = { x: e.clientX, y: e.clientY, left: ref.current.scrollLeft, lane, top: lane?.scrollTop ?? 0, moved: false }
+    drag.current = { x: e.clientX, y: e.clientY, left: ref.current.scrollLeft, lane, top: (lane ?? ref.current).scrollTop, moved: false }
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -29,7 +30,8 @@ export function useDragScroll<T extends HTMLElement>() {
     d.moved = true
     ref.current.style.cursor = "grabbing"
     ref.current.scrollLeft = d.left - dx
-    if (d.lane) d.lane.scrollTop = d.top - dy
+    const box = d.lane ?? ref.current
+    box.scrollTop = d.top - dy
   }
 
   const end = () => {
