@@ -13,7 +13,7 @@ import { PageSkeleton } from "@/components/common/page-skeleton"
 import { hvacMaintenanceService, type MaintenanceContract } from "@/services/hvac-maintenance.service"
 import { ContractDialog } from "./_components/contract-dialog"
 import { fmtDate, laneOf, money, moneyOf, SEASONS, useMoneyBlur, type Lane } from "./_lib/contract"
-import { useDragScroll } from "./_lib/use-drag-scroll"
+import { useDragScroll } from "@/hooks/use-drag-scroll"
 
 // HVAC Maintenance.
 //

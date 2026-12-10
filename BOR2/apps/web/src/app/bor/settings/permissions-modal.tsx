@@ -12,7 +12,7 @@ import { Toolbox,
   ArrowLeft, BarChart2, Banknote, Bell, Building2, CalendarCheck, CalendarClock, CalendarX, ChevronRight,
   ClipboardCheck, ClipboardList, CreditCard, FileCheck, FileText,
   Gauge, CodeXml, GripVertical, HandCoins, ImageIcon, Loader2, Lock, Network, Package, Settings,
-  ShieldCheck, User, UserCheck, Users, Wrench,
+  ShieldCheck, SquareKanban, User, UserCheck, Users, Wrench,
 } from "lucide-react"
 
 // ─── Role hierarchy ────────────────────────────────────────────────────────────
@@ -47,6 +47,7 @@ const PERMISSION_GROUPS: PermGroup[] = [
       { key: "hvac_maintenance", label: "HVAC Maintenance",       icon: Toolbox                         },
       { key: "service_requests",  label: "Service Requests",           icon: Wrench        },
       { key: "accounting",        label: "Accounting",                 icon: Banknote,     writeLabel: "Ask Aria" },
+      { key: "team_planner",      label: "Team Planner",               icon: SquareKanban, writeLabel: "See the team and assign" },
       { key: "budget_control",    label: "Budget Control",             icon: HandCoins,    writeLabel: "Edit budget config" },
       { key: "building_schedule", label: "Building Schedule",          icon: Building2     },
       { key: "subcontractor_docs", label: "Subcontractor Docs",        icon: FileText      },
