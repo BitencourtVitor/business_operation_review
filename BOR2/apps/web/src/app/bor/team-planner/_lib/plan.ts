@@ -197,6 +197,19 @@ export function origin(b: TeamBoard, t: { createdBy: string; createdByName: stri
   return `Assigned by ${first(name)}`
 }
 
+/**
+ * As empresas que a pessoa atende (definidas pelo gestor nas Preferences): só
+ * elas aparecem no campo Company das rotinas e tarefas dela. Uma só: o campo vem
+ * travado nela. Nenhuma definida: todas, para não travar quem ainda não foi configurado.
+ */
+export function companyField(b: TeamBoard, userId: string, chosen: string[]) {
+  const mine = b.members.find(m => m.userId === userId)?.companies ?? []
+  const options = mine.length ? COMPANY_OPTIONS.filter(o => mine.includes(o.value)) : COMPANY_OPTIONS
+  const locked = options.length === 1
+  const value = locked ? [options[0].value] : chosen.filter(c => options.some(o => o.value === c))
+  return { options, locked, value }
+}
+
 export const canEdit = (b: TeamBoard, t: TeamTask) => b.me.role !== "member" || t.assigneeId === b.me.userId
 
 export const occupancyTone = (pct: number) =>

@@ -230,6 +230,13 @@ func (s *TeamPlannerService) DeleteTask(ctx context.Context, a TeamActor, id str
 }
 
 func (s *TeamPlannerService) ownRoutine(ctx context.Context, me domain.TeamMember, id string) error {
+	return s.checkRoutine(ctx, me, id, false)
+}
+
+// checkRoutine: o gestor mexe em qualquer rotina. Os outros, só nas próprias; e,
+// para editar ou apagar (authored), só nas que eles mesmos cadastraram: rotina
+// que o gestor passou para a pessoa ela só marca como feita.
+func (s *TeamPlannerService) checkRoutine(ctx context.Context, me domain.TeamMember, id string, authored bool) error {
 	if me.Role == domain.TeamRoleManager {
 		return nil
 	}
@@ -239,7 +246,7 @@ func (s *TeamPlannerService) ownRoutine(ctx context.Context, me domain.TeamMembe
 	}
 	for _, r := range rs {
 		if r.ID == id {
-			if r.UserID != me.UserID {
+			if r.UserID != me.UserID || authored && r.CreatedBy != me.UserID {
 				return domain.ErrForbidden
 			}
 			return nil
@@ -279,7 +286,7 @@ func (s *TeamPlannerService) SaveRoutine(ctx context.Context, a TeamActor, r *do
 		return domain.ErrForbidden
 	}
 	if r.ID != "" {
-		if err := s.ownRoutine(ctx, me, r.ID); err != nil {
+		if err := s.checkRoutine(ctx, me, r.ID, true); err != nil {
 			return err
 		}
 	}
@@ -291,7 +298,7 @@ func (s *TeamPlannerService) DeleteRoutine(ctx context.Context, a TeamActor, id 
 	if err != nil {
 		return err
 	}
-	if err := s.ownRoutine(ctx, me, id); err != nil {
+	if err := s.checkRoutine(ctx, me, id, true); err != nil {
 		return err
 	}
 	return s.repo.DeleteRoutine(ctx, id)

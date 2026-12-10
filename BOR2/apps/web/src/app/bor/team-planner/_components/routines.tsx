@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { DateInput, DurationInput, Field, FieldInput, IconMultiSelect, IconSelect, NumberInput } from "@/components/common/form-fields"
 import { teamPlannerService, type Frequency, type RoutineInput, type TeamBoard, type TeamRoutine } from "@/services/team-planner.service"
-import { COMPANY_OPTIONS, FREQUENCIES, hours, mondayOf, parse, today, WEEKDAYS } from "../_lib/plan"
+import { companyField, FREQUENCIES, origin, hours, mondayOf, parse, today, WEEKDAYS } from "../_lib/plan"
 import { useTeamMutation } from "../_lib/use-team-mutation"
 import { Panel, Slide, useLinger } from "./panel"
 
@@ -30,7 +30,9 @@ export function Routines({ b, open, setOpen }: { b: TeamBoard; open: boolean; se
   const [editing, setEditing] = useState<TeamRoutine | "new" | null>(null)
   const lingering = useLinger(editing)
   const remove = useTeamMutation((id: string) => teamPlannerService.deleteRoutine(id))
-  const mine = (r: TeamRoutine) => b.me.role === "manager" || r.userId === b.me.userId
+  // Editar e apagar: o gestor, qualquer uma; os outros, só a que eles mesmos
+  // cadastraram. A que o gestor passou, a pessoa só marca como feita.
+  const mine = (r: TeamRoutine) => b.me.role === "manager" || (r.userId === b.me.userId && r.createdBy === b.me.userId)
   const team = b.me.role !== "member"
   const name = (id: string) => b.members.find(m => m.userId === id)?.name ?? ""
   const list = [...b.routines].sort((x, y) => name(x.userId).localeCompare(name(y.userId)) || x.title.localeCompare(y.title))
@@ -57,6 +59,7 @@ export function Routines({ b, open, setOpen }: { b: TeamBoard; open: boolean; se
                 <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
                   {team && <><span className="font-medium text-foreground/80">{name(r.userId)}</span><Sep /></>}
                   {describe(r)}<Sep />{hours(r.estHours)} each
+                  {!mine(r) && <><Sep />{origin(b, { ...r, assigneeId: r.userId })}</>}
                   {r.companies.length > 0 && <><Sep />{r.companies.join(", ")}</>}
                   {r.procedureUrl && (
                     <><Sep />
@@ -101,7 +104,8 @@ function RoutineForm({ b, routine, onDone }: { b: TeamBoard; routine: TeamRoutin
     anchorDate: mondayOf(parse(today())), estHours: 0.5, procedureUrl: "",
   })
   const set = <K extends keyof RoutineInput>(k: K, v: RoutineInput[K]) => setF(p => ({ ...p, [k]: v }))
-  const save = useTeamMutation(() => teamPlannerService.saveRoutine(routine?.id ?? null, f), onDone)
+  const co = companyField(b, f.userId, f.companies)
+  const save = useTeamMutation(() => teamPlannerService.saveRoutine(routine?.id ?? null, { ...f, companies: co.value }), onDone)
   const needsDay = f.frequency === "weekly" || f.frequency === "biweekly"
   const manager = b.me.role === "manager"
 
@@ -119,7 +123,7 @@ function RoutineForm({ b, routine, onDone }: { b: TeamBoard; routine: TeamRoutin
           </Field>
         )}
         <Field label="Company">
-          <IconMultiSelect icon={Building2} value={f.companies} onChange={v => set("companies", v)} options={COMPANY_OPTIONS} />
+          <IconMultiSelect icon={Building2} value={co.value} onChange={v => set("companies", v)} options={co.options} disabled={co.locked} />
         </Field>
       </div>
       {/* Duração e link têm largura fixa (cabem no que mostram); a frequência fica com o resto. */}

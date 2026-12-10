@@ -25,13 +25,25 @@ export function CapacityGrid({ b, period, now, tasks, person, onPerson, onOpen, 
   onStatus: (t: TeamTask, to: TaskStatus) => void; onOccurrence: (routineId: string, date: string) => void
 }) {
   // Abre com o dia de hoje à vista (logo depois da coluna dos nomes).
-  const todayRef = useRef<HTMLTableCellElement>(null)
+  const todayRef = useRef<HTMLElement>(null)
   useEffect(() => {
     const th = todayRef.current
     const box = th?.closest("[data-grid-scroll]")
-    const names = box?.querySelector("thead th")
-    if (th && box && names) box.scrollLeft += th.getBoundingClientRect().left - names.getBoundingClientRect().right
+    // Hoje encostado na coluna dos nomes (ou na borda, quando ela não existe).
+    const names = box?.querySelector("thead th[data-names]")
+    if (th && box) box.scrollLeft += th.getBoundingClientRect().left - (names ?? box).getBoundingClientRect()[names ? "right" : "left"]
   }, [period.from, period.to])
+
+  // Altura de cada dia (só na visão do funcionário), para as quinas de baixo.
+  const cols = useRef<(HTMLElement | null)[]>([])
+  const [heights, setHeights] = useState<number[]>([])
+  useEffect(() => {
+    const els = cols.current.filter((e): e is HTMLElement => !!e)
+    if (!els.length) return
+    const ro = new ResizeObserver(() => setHeights(cols.current.map(e => e?.offsetHeight ?? 0)))
+    els.forEach(e => ro.observe(e))
+    return () => ro.disconnect()
+  }, [period.from, period.to, b])
 
   const [open, setOpen] = useState<Set<string>>(new Set())
   // Filtrar por uma pessoa já abre a linha dela inteira (o Show all); tirar o filtro recolhe.
@@ -63,18 +75,53 @@ export function CapacityGrid({ b, period, now, tasks, person, onPerson, onOpen, 
   // do quadro já fecha. O rodapé desenha a linha de cima com sombra, para não
   // dobrar com a linha de baixo da última pessoa.
   const FRAME = "bg-muted"
+  // O funcionário só vê a si mesmo: sem a coluna de nomes (a carga dele já está
+  // no My Capacity) e com tudo aberto, já que é uma linha só.
+  const solo = b.me.role === "member"
   const LINE = "border-r border-b last:border-r-0"
 
+  // O funcionário: os dias grudados, cada um com a altura do que tem nele (numa
+  // tabela, a linha força todos à altura do mais cheio). As quinas de baixo só
+  // arredondam onde o dia fica mais alto que o vizinho, ou na ponta.
+  if (solo) {
+    const m = people[0]
+    const tall = (i: number, j: number) => j < 0 || j >= days.length || (heights[j] ?? 0) < (heights[i] ?? 0) - 1
+    // O conjunto não rola na vertical (é transparente, só ocupa o espaço): quem
+    // passa da altura rola dentro do próprio dia. A cópia do hover é fixa na página,
+    // então a rolagem do dia não a corta.
+    return (
+      <div {...drag} data-grid-scroll className="flex min-h-0 flex-1 cursor-grab items-start overflow-x-auto overflow-y-hidden select-none">
+        {m && days.map((d, i) => {
+          const c = cellOf(m, d)
+          const corners = `${i === 0 ? "rounded-tl-xl" : "-ml-px"} ${i === days.length - 1 ? "rounded-tr-xl" : ""} ${tall(i, i - 1) ? "rounded-bl-xl" : ""} ${tall(i, i + 1) ? "rounded-br-xl" : ""}`
+          return (
+            <section key={d} ref={el => { cols.current[i] = el }} className={`flex max-h-full min-w-52 flex-1 flex-col border bg-card ${corners}`}>
+              <header ref={d === now ? todayRef : undefined} className={`shrink-0 border-b ${FRAME} px-3 py-2 ${i === 0 ? "rounded-tl-xl" : ""} ${i === days.length - 1 ? "rounded-tr-xl" : ""} ${d === now ? "text-primary" : ""}`}>
+                <span className="block text-[11px] font-semibold tracking-wider uppercase">{parse(d).toLocaleDateString("en-US", { weekday: "short" })}</span>
+                <span className="block text-sm font-semibold tabular-nums">{parse(d).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+              </header>
+              <div className="min-h-0 overflow-y-auto">
+                <Cell asDiv b={b} day={d} now={now} cell={c} limit={limit} expanded line=""
+                  toggle={(id, done) => toggle.mutate({ id, date: d, done })} onOpen={onOpen} onStatus={onStatus} onOccurrence={onOccurrence} />
+              </div>
+            </section>
+          )
+        })}
+      </div>
+    )
+  }
+
+  // Sem flex-1: o quadro tem a altura do conteúdo e só rola quando passa do espaço.
   return (
-    <div {...drag} data-grid-scroll className="min-h-0 flex-1 cursor-grab overflow-auto rounded-xl border bg-card select-none">
+    <div {...drag} data-grid-scroll className="min-h-0 cursor-grab overflow-auto rounded-xl border bg-card select-none">
       <table className="w-full table-fixed border-separate border-spacing-0 text-left">
         <thead>
           <tr>
-            <th className={`sticky top-0 left-0 z-30 ${NAME_W} ${LINE} ${FRAME} px-3 py-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase`}>
+            {!solo && <th data-names className={`sticky top-0 left-0 z-30 ${NAME_W} ${LINE} ${FRAME} px-3 py-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase`}>
               {people.length} {people.length === 1 ? "person" : "people"}
-            </th>
+            </th>}
             {days.map(d => (
-              <th key={d} ref={d === now ? todayRef : undefined} className={`sticky top-0 z-20 ${DAY_W} ${LINE} ${FRAME} px-3 py-2 ${d === now ? "text-primary" : ""}`}>
+              <th key={d} ref={d === now ? (todayRef as React.RefObject<HTMLTableCellElement>) : undefined} className={`sticky top-0 z-20 ${DAY_W} ${LINE} ${FRAME} px-3 py-2 ${d === now ? "text-primary" : ""}`}>
                 <span className="block text-[11px] font-semibold tracking-wider uppercase">{parse(d).toLocaleDateString("en-US", { weekday: "short" })}</span>
                 <span className="block text-sm font-semibold tabular-nums">{parse(d).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
               </th>
@@ -87,12 +134,13 @@ export function CapacityGrid({ b, period, now, tasks, person, onPerson, onOpen, 
             const used = cells.reduce((s, c) => s + c.used, 0), cap = cells.reduce((s, c) => s + c.cap, 0)
             const pct = cap ? Math.round(used / cap * 100) : used ? 999 : 0
             const tall = cells.some(c => c.dayTasks.length + c.routines.length > limit)
-            const expanded = open.has(m.userId)
+            const expanded = solo || open.has(m.userId)
             // A última pessoa não leva linha embaixo quando há rodapé (ele já traz a dele).
             const line = i === people.length - 1 && people.length > 1 ? "border-r last:border-r-0" : LINE
             return (
               <tr key={m.userId}>
                 {/* O nome no alto; no pé, o Show all da linha inteira (no lugar do "+N more" de cada dia). */}
+                {!solo && (
                 <th className={`sticky left-0 z-10 ${NAME_W} ${line} ${FRAME} relative px-3 py-2 align-top`}>
                   {/* Clicar no nome filtra só essa pessoa; de novo, tira o filtro (o mesmo do Filters). */}
                   <button type="button" disabled={!onPerson} onClick={() => onPerson?.(m.userId)}
@@ -112,6 +160,7 @@ export function CapacityGrid({ b, period, now, tasks, person, onPerson, onOpen, 
                     </button>
                   )}
                 </th>
+                )}
                 {cells.map(c => (
                   <Cell key={c.d} b={b} day={c.d} now={now} cell={c} limit={limit} expanded={expanded} line={line}
                     toggle={(id, done) => toggle.mutate({ id, date: c.d, done })} onOpen={onOpen} onStatus={onStatus} onOccurrence={onOccurrence} />
@@ -146,8 +195,8 @@ const FLOAT_W = 288
 
 // Um dia de uma pessoa: as horas contra a capacidade em cima, o que ela tem
 // para fazer embaixo. Ausência zera a capacidade; trabalho nela vira alerta.
-function Cell({ b, day, now, cell, limit, expanded, line, toggle, onOpen, onStatus, onOccurrence }: {
-  b: TeamBoard; day: string; now: string; limit: number; expanded: boolean; line: string
+function Cell({ b, day, now, cell, limit, expanded, line, asDiv, toggle, onOpen, onStatus, onOccurrence }: {
+  b: TeamBoard; day: string; now: string; limit: number; expanded: boolean; line: string; asDiv?: boolean
   cell: { routines: { o: RoutineOccurrence; r: TeamRoutine }[]; dayTasks: TeamTask[]; used: number; cap: number; absence?: { kind: string } }
   toggle: (routineId: string, done: boolean) => void; onOpen: (t: TeamTask) => void; onStatus: (t: TeamTask, to: TaskStatus) => void
   onOccurrence: (routineId: string, date: string) => void
@@ -156,8 +205,9 @@ function Cell({ b, day, now, cell, limit, expanded, line, toggle, onOpen, onStat
   const pct = cap ? Math.round(used / cap * 100) : 0
   const kind = absence && (ABSENCE_KINDS.find(k => k.value === absence.kind) ?? ABSENCE_KINDS[1])
   const gap = !!absence && used > 0
+  const Tag = asDiv ? "div" : "td"
   return (
-    <td className={`${DAY_W} ${line} px-2 py-2 align-top ${day === now ? "bg-primary/5" : ""}`}>
+    <Tag className={`${asDiv ? "" : `${DAY_W} ${line} align-top`} px-2 py-2 ${day === now ? "bg-primary/5" : ""}`}>
       <div className={`grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-lg border bg-muted/40 p-1.5 ${gap ? UNCOVERED : ""}`}>
         {kind ? (
           <p className="flex items-center gap-1 px-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
@@ -231,7 +281,7 @@ function Cell({ b, day, now, cell, limit, expanded, line, toggle, onOpen, onStat
           </div>
         ) : i < limit ? node : null)}
       </div>
-    </td>
+    </Tag>
   )
 }
 
@@ -252,18 +302,18 @@ function Item({ lead, title, marks = [], meta, details, tone, done, link, commen
   // Sem espaço à direita (última coluna), a cópia flutuante abre para a esquerda;
   // sem espaço embaixo (último item visível), abre para cima. A altura só existe
   // depois que ela aparece, por isso a conta de baixo espera um quadro.
-  const [flip, setFlip] = useState({ left: false, up: false })
+  // A cópia flutuante é fixa na página (position: fixed), para nenhum quadro com
+  // rolagem cortá-la. O lado de abrir é decidido pela janela: sem espaço à
+  // direita, abre para a esquerda; sem espaço embaixo, cresce para cima.
+  const [pos, setPos] = useState<React.CSSProperties>({})
   const floatRef = useRef<HTMLDivElement>(null)
   const measure = (e: React.MouseEvent<HTMLDivElement>) => {
-    const item = e.currentTarget
-    const grid = item.closest("[data-grid-scroll]")
-    if (!grid) return
-    const g = grid.getBoundingClientRect(), it = item.getBoundingClientRect()
-    const footer = grid.querySelector("tbody tr:last-child .sticky.bottom-0")?.getBoundingClientRect().height ?? 0
-    setFlip({ left: it.left + FLOAT_W > g.right, up: false })
+    const it = e.currentTarget.getBoundingClientRect()
+    const x: React.CSSProperties = it.left + FLOAT_W > window.innerWidth ? { right: window.innerWidth - it.right } : { left: it.left }
+    setPos({ ...x, top: it.top })
     requestAnimationFrame(() => {
       const h = floatRef.current?.offsetHeight ?? 0
-      if (it.top + h > g.bottom - footer) setFlip(p => ({ ...p, up: true }))
+      if (it.top + h > window.innerHeight) setPos({ ...x, bottom: window.innerHeight - it.bottom })
     })
   }
   const box = (extra: React.ReactNode, cls: string, open = false) => (
@@ -300,10 +350,10 @@ function Item({ lead, title, marks = [], meta, details, tone, done, link, commen
     <div className="group/item relative" onMouseEnter={measure}>
       {box(null, onClick ? "hover:border-primary/50" : "")}
       {more && (
-        // Presa no canto de cima à esquerda (o check não sai do lugar); cresce para a direita e para baixo,
-        // ou para o lado que tiver espaço.
+        // Presa no canto do item (o check não sai do lugar); cresce para a direita e para baixo,
+        // ou para o lado da página que tiver espaço.
         // Escondida, fica fora do layout (hidden): invisível ainda alargaria a grade.
-        <div ref={floatRef} className={`absolute hidden ${flip.left ? "right-0" : "left-0"} ${flip.up ? "bottom-0" : "top-0"} z-[15] w-72 animate-in fade-in-0 duration-150 group-hover/item:block`}>
+        <div ref={floatRef} style={pos} className="fixed z-40 hidden w-72 animate-in fade-in-0 duration-150 group-hover/item:block">
           {box(
             <div className="mt-1 grid gap-0.5 border-t pt-1 text-[11px] text-muted-foreground">
               {lines.map(([Icon, text]) => (

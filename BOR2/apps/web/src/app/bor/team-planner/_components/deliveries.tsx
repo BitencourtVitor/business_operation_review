@@ -83,7 +83,8 @@ export function Deliveries({ b, tasks, from, to, now, onOpen }: {
 
 type Col = { label: string; cell: (t: TeamTask) => React.ReactNode; align?: string; arrow?: boolean }
 
-// A tarefa leva embaixo do título a empresa e de onde veio; as colunas ficam só
+// Três fundos em degrau, nos dois temas: título do bloco (muted), títulos das
+// colunas (meio caminho entre muted e card) e as linhas (card). A tarefa leva embaixo do título a empresa e de onde veio; as colunas ficam só
 // com o que muda de uma tabela para a outra. Cada coluna de dado tem a largura
 // do conteúdo (w-px + nowrap: nome inteiro, sem reticências) e a tarefa fica com
 // o resto. Cabeçalho fixo; o corpo rola.
@@ -92,11 +93,11 @@ function Table({ b, title, icon, items, cols, onOpen }: {
 }) {
   return (
     <section className="flex max-h-full min-h-0 flex-col overflow-hidden rounded-xl border bg-card">
-      <h2 className="flex shrink-0 items-center gap-2 border-b px-3 py-2.5 text-sm font-semibold">{icon}{title}</h2>
+      <h2 className="flex shrink-0 items-center gap-2 border-b bg-muted px-3 py-2.5 text-sm font-semibold">{icon}{title}</h2>
       {items.length === 0 ? <p className="py-6 text-center text-xs text-muted-foreground">Nothing here.</p> : (
         <div className="min-h-0 flex-1 overflow-auto">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 z-10 bg-card text-left text-[11px] text-muted-foreground uppercase">
+            <thead className="sticky top-0 z-10 bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))] text-left text-[11px] text-muted-foreground uppercase">
               <tr className="border-b">
                 <th className="w-full border-r px-3 py-2 font-medium">Task</th>
                 {cols.map(c => <th key={c.label} className={`w-px ${c.arrow ? "" : "border-r"} px-3 py-2 font-medium whitespace-nowrap last:border-r-0 ${c.align ?? ""}`}>{c.label}</th>)}

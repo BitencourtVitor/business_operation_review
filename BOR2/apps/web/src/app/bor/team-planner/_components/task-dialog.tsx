@@ -9,7 +9,7 @@ import { CommentPanel } from "@/components/common/comment-thread"
 import { DateInput, DurationInput, Field, FieldInput, IconMultiSelect, IconSelect } from "@/components/common/form-fields"
 import { HoldButton } from "@/components/common/hold-button"
 import { teamPlannerService, type TaskInput, type TaskStatus, type TeamBoard, type TeamTask, type Urgency } from "@/services/team-planner.service"
-import { canEdit, COMPANY_OPTIONS, hours, STATUS_OPTIONS, URGENCIES } from "../_lib/plan"
+import { canEdit, companyField, fmtShort, hours, STATUS_OPTIONS, URGENCIES } from "../_lib/plan"
 import { useTeamMutation } from "../_lib/use-team-mutation"
 
 const stamp = (s: string | null) => s ? new Date(s).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null
@@ -25,7 +25,8 @@ export function TaskDialog({ b, task, askBlock = false, onClose }: {
   const set = <K extends keyof TaskInput>(k: K, v: TaskInput[K]) => setF(p => ({ ...p, [k]: v }))
   const editable = !task || canEdit(b, task)
   const canDelete = task && (b.me.role === "manager" || (task.createdBy === b.me.userId && task.assigneeId === b.me.userId))
-  const save = useTeamMutation(() => teamPlannerService.saveTask(task?.id ?? null, f), onClose)
+  const co = companyField(b, f.assigneeId, f.companies)
+  const save = useTeamMutation(() => teamPlannerService.saveTask(task?.id ?? null, { ...f, companies: co.value }), onClose)
   const remove = useTeamMutation(() => teamPlannerService.deleteTask(task!.id), onClose)
   const needsReason = f.status === "blocked" && !f.blockedReason.trim()
 
@@ -54,7 +55,7 @@ export function TaskDialog({ b, task, askBlock = false, onClose }: {
               </Field>
             )}
             <Field label="Company">
-              <IconMultiSelect icon={Building2} value={f.companies} onChange={v => set("companies", v)} options={COMPANY_OPTIONS} />
+              <IconMultiSelect icon={Building2} value={co.value} onChange={v => set("companies", v)} options={co.options} disabled={co.locked} />
             </Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
@@ -84,11 +85,16 @@ export function TaskDialog({ b, task, askBlock = false, onClose }: {
               const l = b.load.find(x => x.userId === f.assigneeId)
               if (!l) return null
               const after = l.free - f.estHours
-              const name = b.members.find(m => m.userId === f.assigneeId)?.name.split(" ")[0]
+              // Quem cria para si lê "You"; o gestor lê o nome. O período vai por extenso.
+              const self = f.assigneeId === b.me.userId
+              const who = self ? "You" : b.members.find(m => m.userId === f.assigneeId)?.name.split(" ")[0]
+              const when = `${fmtShort(b.from)} to ${fmtShort(b.to)}`
               return (
                 <p className={`flex h-8 min-w-0 flex-1 items-center gap-1.5 text-xs ${after < 0 ? "text-red-600 dark:text-red-400" : "text-muted-foreground"}`}>
                   {after < 0 && <CircleAlert className="h-3.5 w-3.5 shrink-0" />}
-                  {after < 0 ? `${name} would be ${hours(-after)} over in this period.` : `${name} keeps ${hours(after)} free in this period after this task.`}
+                  {after < 0 ? `${who} would be ${hours(-after)} over capacity in ${when}.`
+                    : after === 0 ? `This task fills all of ${self ? "your" : `${who}'s`} free time in ${when}.`
+                    : `${who} ${self ? "keep" : "keeps"} ${hours(after)} free in ${when} after this task.`}
                 </p>
               )
             })()}

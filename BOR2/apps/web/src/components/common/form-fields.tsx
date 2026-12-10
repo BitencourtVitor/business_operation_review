@@ -113,14 +113,14 @@ export function NumberInput({ icon: Icon, value, onChange, min = 0, max, step = 
 }
 
 /** Várias escolhas de uma lista curta: o gatilho mostra o nome de uma só, ou "N selected". */
-export function IconMultiSelect({ icon: Icon, value, onChange, options, placeholder = "Choose", className }: {
+export function IconMultiSelect({ icon: Icon, value, onChange, options, placeholder = "Choose", className, disabled }: {
   icon: React.ElementType; value: string[]; onChange: (v: string[]) => void
-  options: { value: string; label: string }[]; placeholder?: string; className?: string
+  options: { value: string; label: string }[]; placeholder?: string; className?: string; disabled?: boolean
 }) {
   const labels = options.filter(o => value.includes(o.value)).map(o => o.label).join(", ")
   const shown = value.length > 1 ? `${value.length} selected` : labels
   return (
-    <Select multiple value={value} onValueChange={v => onChange(v as string[])}>
+    <Select multiple value={value} onValueChange={v => onChange(v as string[])} disabled={disabled}>
       <SelectTrigger className={`w-full ${className ?? ""}`}>
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
           <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
