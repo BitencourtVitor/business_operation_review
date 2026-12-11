@@ -2,7 +2,8 @@ package domain
 
 import "time"
 
-// Team Planner (EQ-1): demandas da equipe de contabilidade.
+// Team Planner (EQ-1): demandas da equipe de contabilidade. Sem horas desde o EQ-2:
+// a carga é a quantidade de demandas pesada pela urgência, calculada no front.
 
 type TeamRole string
 
