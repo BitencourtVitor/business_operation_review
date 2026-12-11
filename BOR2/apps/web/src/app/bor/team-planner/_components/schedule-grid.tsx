@@ -5,7 +5,7 @@ import { AlignLeft, Ban, Building2, CalendarClock, ChevronDown, Link2, MessageSq
 import { Checkbox } from "@/components/ui/checkbox"
 import { teamPlannerService, type RoutineOccurrence, type TaskStatus, type TeamBoard, type TeamMember, type TeamRoutine, type TeamTask } from "@/services/team-planner.service"
 import {
-  ABSENCE_KINDS, addDays, canEdit, dayCell, origin, DONE, fmtShort, hours, occupancyText, occupancyTone, parse, STATUSES, uncovered, UNCOVERED, URGENCIES,
+  ABSENCE_KINDS, addDays, canEdit, dayCell, origin, DONE, fmtShort, LEVELS, parse, STATUSES, teamLoad, uncovered, UNCOVERED, URGENCIES,
   type Period,
 } from "../_lib/plan"
 import { useDragScroll } from "@/hooks/use-drag-scroll"
@@ -16,11 +16,11 @@ import { Slide } from "./panel"
 const DAY_W = "w-52 min-w-52"
 const NAME_W = "w-40 min-w-40 max-w-40"
 
-// A grade de capacidade: uma linha por pessoa, uma coluna por dia útil. Não diz
-// a que horas cada coisa é feita; diz quantas horas de demanda cada pessoa tem
-// em cada dia, contra o que ela tem (um quinto das horas da semana). O cabeçalho
-// e a coluna dos nomes ficam fixos; a grade rola para os lados e para baixo.
-export function CapacityGrid({ b, period, now, tasks, person, onPerson, onOpen, onStatus, onOccurrence }: {
+// A agenda da equipe: uma linha por pessoa, uma coluna por dia útil, com o que
+// cada um tem para fazer em cada dia. Sem horas: a carga de cada pessoa vem do
+// Team Load (quantidade e urgência). O cabeçalho e a coluna dos nomes ficam
+// fixos; a grade rola para os lados e para baixo.
+export function ScheduleGrid({ b, period, now, tasks, person, onPerson, onOpen, onStatus, onOccurrence }: {
   b: TeamBoard; period: Period; now: string; tasks: TeamTask[]; person: string; onPerson?: (userId: string) => void; onOpen: (t: TeamTask) => void
   onStatus: (t: TeamTask, to: TaskStatus) => void; onOccurrence: (routineId: string, date: string) => void
 }) {
@@ -64,6 +64,7 @@ export function CapacityGrid({ b, period, now, tasks, person, onPerson, onOpen, 
     : b.members.filter(m => !person || m.userId === person)
 
   const cellOf = (m: TeamMember, day: string) => dayCell(b, m, day, now, tasks)
+  const loads = teamLoad(b, now)
 
   // Quantos itens um dia mostra antes de recolher: a média dos dias com algo,
   // arredondada para cima (mínimo 2). Só o dia que passa da média pede expandir.
@@ -75,8 +76,8 @@ export function CapacityGrid({ b, period, now, tasks, person, onPerson, onOpen, 
   // do quadro já fecha. O rodapé desenha a linha de cima com sombra, para não
   // dobrar com a linha de baixo da última pessoa.
   const FRAME = "bg-muted"
-  // O funcionário só vê a si mesmo: sem a coluna de nomes (a carga dele já está
-  // no My Capacity) e com tudo aberto, já que é uma linha só.
+  // O funcionário só vê a si mesmo: sem a coluna de nomes (o resumo dele já está
+  // no My Work) e com tudo aberto, já que é uma linha só.
   const solo = b.me.role === "member"
   const LINE = "border-r border-b last:border-r-0"
 
@@ -132,8 +133,7 @@ export function CapacityGrid({ b, period, now, tasks, person, onPerson, onOpen, 
         <tbody>
           {people.map(m => {
             const cells = days.map(d => ({ d, ...cellOf(m, d) }))
-            const used = cells.reduce((s, c) => s + c.used, 0), cap = cells.reduce((s, c) => s + c.cap, 0)
-            const pct = cap ? Math.round(used / cap * 100) : used ? 999 : 0
+            const l = loads.find(x => x.userId === m.userId)
             const tall = cells.some(c => c.dayTasks.length + c.routines.length > limit)
             const expanded = solo || open.has(m.userId)
             // Toda pessoa leva linha embaixo: a linha de enchimento separa a última do rodapé.
@@ -147,12 +147,13 @@ export function CapacityGrid({ b, period, now, tasks, person, onPerson, onOpen, 
                   <button type="button" disabled={!onPerson} onClick={() => onPerson?.(m.userId)}
                     title={onPerson ? (person ? "Show everyone" : `Show only ${m.name}`) : undefined}
                     className="block max-w-full truncate text-left text-sm font-semibold enabled:hover:text-primary">{m.name}</button>
-                  {/* As horas usadas em destaque, a ocupação do lado oposto e o total embaixo. */}
-                  <span className="mt-1 flex items-baseline justify-between gap-2 tabular-nums">
-                    <span className="text-base font-semibold">{hours(used)}</span>
-                    <span className={`text-xs font-semibold ${occupancyText(pct)}`}>{cap ? `${pct}%` : ""}</span>
-                  </span>
-                  <span className="block text-[11px] font-normal text-muted-foreground tabular-nums">of {hours(cap)}</span>
+                  {/* O que está aberto no período e, do lado oposto, o nível da carga. */}
+                  {l && (
+                    <span className="mt-1 flex items-baseline justify-between gap-2 text-[11px] font-normal text-muted-foreground tabular-nums">
+                      <span>{l.tasks + l.routines} open{l.late > 0 && <span className="font-medium text-red-600 dark:text-red-400">, {l.late} late</span>}</span>
+                      {people.length > 1 && <span className={`font-semibold ${LEVELS[l.level].text}`}>{LEVELS[l.level].label}</span>}
+                    </span>
+                  )}
                   {tall && (
                     <button type="button" onClick={() => flip(m.userId)} aria-expanded={expanded}
                       className="absolute bottom-2 left-2 flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground">
@@ -180,12 +181,10 @@ export function CapacityGrid({ b, period, now, tasks, person, onPerson, onOpen, 
             <tr>
               <th className={`sticky bottom-0 left-0 z-30 ${NAME_W} border-r ${FRAME} px-3 py-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase shadow-[0_-1px_0_var(--border)]`}>Team</th>
               {days.map(d => {
-                const all = people.map(m => cellOf(m, d))
-                const used = all.reduce((s, c) => s + c.used, 0), cap = all.reduce((s, c) => s + c.cap, 0)
+                const open = people.reduce((s, m) => s + cellOf(m, d).open, 0)
                 return (
                   <td key={d} className={`sticky bottom-0 z-20 ${DAY_W} border-r last:border-r-0 ${FRAME} px-3 py-2 text-[11px] tabular-nums shadow-[0_-1px_0_var(--border)]`}>
-                    <span className="font-medium">{hours(used)}</span> <span className="text-muted-foreground">of {hours(cap)}</span>
-                    {cap > 0 && <span className={`ml-1.5 font-medium ${occupancyText(Math.round(used / cap * 100))}`}>{Math.round(used / cap * 100)}%</span>}
+                    <span className="font-medium">{open}</span> <span className="text-muted-foreground">open</span>
                   </td>
                 )
               })}
@@ -200,37 +199,28 @@ export function CapacityGrid({ b, period, now, tasks, person, onPerson, onOpen, 
 // Largura da cópia flutuante do item (w-72).
 const FLOAT_W = 288
 
-// Um dia de uma pessoa: as horas contra a capacidade em cima, o que ela tem
-// para fazer embaixo. Ausência zera a capacidade; trabalho nela vira alerta.
+// Um dia de uma pessoa: o que ela tem para fazer. Ausência vai no alto; trabalho
+// aberto num dia de ausência vira alerta.
 function Cell({ b, day, now, cell, limit, expanded, line, asDiv, toggle, onOpen, onStatus, onOccurrence }: {
   b: TeamBoard; day: string; now: string; limit: number; expanded: boolean; line: string; asDiv?: boolean
-  cell: { routines: { o: RoutineOccurrence; r: TeamRoutine }[]; dayTasks: TeamTask[]; used: number; cap: number; absence?: { kind: string } }
+  cell: { routines: { o: RoutineOccurrence; r: TeamRoutine }[]; dayTasks: TeamTask[]; open: number; absence?: { kind: string } }
   toggle: (routineId: string, done: boolean) => void; onOpen: (t: TeamTask) => void; onStatus: (t: TeamTask, to: TaskStatus) => void
   onOccurrence: (routineId: string, date: string) => void
 }) {
-  const { routines, dayTasks, used, cap, absence } = cell
-  const pct = cap ? Math.round(used / cap * 100) : 0
+  const { routines, dayTasks, open, absence } = cell
   const kind = absence && (ABSENCE_KINDS.find(k => k.value === absence.kind) ?? ABSENCE_KINDS[1])
-  const gap = !!absence && used > 0
+  const gap = !!absence && open > 0
+  const empty = !kind && dayTasks.length + routines.length === 0
   const Tag = asDiv ? "div" : "td"
   return (
     <Tag className={`${asDiv ? "" : `${DAY_W} ${line} align-top`} px-2 py-2 ${day === now ? "bg-primary/5" : ""}`}>
-      <div className={`grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-lg border bg-muted/40 p-1.5 ${gap ? UNCOVERED : ""}`}>
-        {kind ? (
+      {/* Dia sem nada: a célula fica vazia, sem caixa. */}
+      {!empty && <div className={`grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-lg border bg-muted/40 p-1.5 ${gap ? UNCOVERED : ""}`}>
+        {kind && (
           <p className="flex items-center gap-1 px-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
             {gap ? <TriangleAlert className="h-3 w-3" /> : <kind.Icon className="h-3 w-3" />} {kind.label}
-            {gap && <span className="ml-auto tabular-nums">{hours(used)} to cover</span>}
+            {gap && <span className="ml-auto tabular-nums">{open} to cover</span>}
           </p>
-        ) : (
-          <div className="grid gap-1 px-0.5">
-            <p className="flex justify-between text-[11px] tabular-nums">
-              <span className="text-muted-foreground">{hours(used)} of {hours(cap)}</span>
-              <span className={`font-medium ${occupancyText(pct)}`}>{pct}%</span>
-            </p>
-            <span className="h-1 overflow-hidden rounded-full bg-muted">
-              <span className={`block h-full ${occupancyTone(pct)}`} style={{ width: `${Math.min(100, pct)}%` }} />
-            </span>
-          </div>
         )}
 
         {[...dayTasks.map(t => {
@@ -247,7 +237,7 @@ function Cell({ b, day, now, cell, limit, expanded, line, asDiv, toggle, onOpen,
                     onCheckedChange={v => onStatus(t, v ? "done" : "todo")} />
                 </span>
               )}
-              title={t.title} comments={t.hasComments} done={t.status === "done"} meta={[hours(t.estHours), late ? "Late" : ""]}
+              title={t.title} comments={t.hasComments} done={t.status === "done"} meta={[late ? "Late" : ""]}
               marks={[
                 { icon: <s.Icon className={`h-3 w-3 ${s.tone}`} aria-label={s.label} />, label: <span className={`font-medium ${s.tone}`}>{s.label}</span> },
                 ...(urgency ? [{ icon: <urgency.Icon className="h-3 w-3" aria-label={`${urgency.label} urgency`} />, label: <span className={`font-medium ${urgency.tone}`}>{urgency.label}</span> }] : []),
@@ -272,7 +262,7 @@ function Cell({ b, day, now, cell, limit, expanded, line, asDiv, toggle, onOpen,
                   <Checkbox checked={o.done} disabled={!own} onCheckedChange={v => toggle(r.id, !!v)} />
                 </span>
               )}
-              title={r.title} comments={o.hasComments} meta={[hours(r.estHours), "Routine"]}
+              title={r.title} comments={o.hasComments} meta={["Routine"]}
               details={[[TriangleAlert, warn], [Repeat, describe(r)], [Building2, r.companies.join(", ")]]}
               link={r.procedureUrl}
             />
@@ -287,13 +277,13 @@ function Cell({ b, day, now, cell, limit, expanded, line, asDiv, toggle, onOpen,
             </Slide>
           </div>
         ) : i < limit ? node : null)}
-      </div>
+      </div>}
     </Tag>
   )
 }
 
 /**
- * Um item do dia: título inteiro (quebra linha), duração embaixo. Passando o
+ * Um item do dia: título inteiro (quebra linha), status e urgência embaixo. Passando o
  * mouse, abre por cima uma cópia flutuante com o resto (notas, motivo,
  * frequência, empresas), sem empurrar os vizinhos: o item no lugar não muda de
  * tamanho.

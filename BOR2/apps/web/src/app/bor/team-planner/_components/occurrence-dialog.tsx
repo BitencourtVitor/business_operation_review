@@ -1,12 +1,12 @@
 "use client"
 
-import { Building2, CalendarDays, Link2, Repeat, Timer, TriangleAlert, User, X } from "lucide-react"
+import { Building2, CalendarDays, Link2, Repeat, TriangleAlert, User, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { CommentPanel } from "@/components/common/comment-thread"
 import { teamPlannerService, type TeamBoard } from "@/services/team-planner.service"
-import { hours, parse, uncovered } from "../_lib/plan"
+import { parse, uncovered } from "../_lib/plan"
 import { useTeamMutation } from "../_lib/use-team-mutation"
 import { describe } from "./routines"
 
@@ -23,7 +23,6 @@ export function OccurrenceDialog({ b, routineId, date, onClose }: { b: TeamBoard
     [User, b.members.find(m => m.userId === r.userId)?.name ?? ""],
     [CalendarDays, parse(date).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })],
     [Repeat, describe(r) ?? ""],
-    [Timer, hours(r.estHours)],
     [Building2, r.companies.join(", ")],
   ]
 

@@ -12,7 +12,7 @@ import (
 
 type TeamPlannerRepository interface {
 	Members(ctx context.Context) ([]domain.TeamMember, error)
-	SetMember(ctx context.Context, userID string, hours float64, companies []string) error
+	SetMember(ctx context.Context, userID string, companies []string) error
 	People(ctx context.Context) ([]domain.TeamMember, error)
 	SetAccess(ctx context.Context, userID, level string) error
 	Absences(ctx context.Context, from, to string) ([]domain.TeamAbsence, error)
@@ -43,12 +43,12 @@ func NewPostgresTeamPlannerRepository(db *pgxpool.Pool) *PostgresTeamPlannerRepo
 // Members é a equipe pela permissão Team Planner (a mesma do Manage Access):
 // "write" vê a equipe e atribui (lead); "read" vê só o seu (membro). Gestor
 // (manager, owner, dev, admin do BOR) não entra: ele distribui, não recebe.
-// As horas vêm de team_members (40 sem linha).
+// As empresas vêm de team_members.
 func (r *PostgresTeamPlannerRepository) Members(ctx context.Context) ([]domain.TeamMember, error) {
 	rows, err := r.db.Query(ctx, `
 		SELECT u.id, u.name,
 		       CASE WHEN p.permissions->>'team_planner' = 'write' THEN 'lead' ELSE 'member' END,
-		       COALESCE(m.weekly_hours, 40)::float8, COALESCE(m.companies, '{}')
+		       COALESCE(m.companies, '{}')
 		FROM users u
 		JOIN user_permissions p ON p.user_id = u.id
 		LEFT JOIN team_members m ON m.user_id = u.id
@@ -59,7 +59,7 @@ func (r *PostgresTeamPlannerRepository) Members(ctx context.Context) ([]domain.T
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.TeamMember, error) {
 		var m domain.TeamMember
-		err := row.Scan(&m.UserID, &m.Name, &m.Role, &m.WeeklyHours, &m.Companies)
+		err := row.Scan(&m.UserID, &m.Name, &m.Role, &m.Companies)
 		return m, err
 	})
 }
@@ -93,10 +93,10 @@ func (r *PostgresTeamPlannerRepository) SetAccess(ctx context.Context, userID, l
 	return err
 }
 
-func (r *PostgresTeamPlannerRepository) SetMember(ctx context.Context, userID string, hours float64, companies []string) error {
+func (r *PostgresTeamPlannerRepository) SetMember(ctx context.Context, userID string, companies []string) error {
 	_, err := r.db.Exec(ctx, `
-		INSERT INTO team_members (user_id, weekly_hours, companies) VALUES ($1, $2, $3)
-		ON CONFLICT (user_id) DO UPDATE SET weekly_hours = $2, companies = $3`, userID, hours, nonNil(companies))
+		INSERT INTO team_members (user_id, companies) VALUES ($1, $2)
+		ON CONFLICT (user_id) DO UPDATE SET companies = $2`, userID, nonNil(companies))
 	return err
 }
 
@@ -128,7 +128,7 @@ func (r *PostgresTeamPlannerRepository) DeleteAbsence(ctx context.Context, id st
 func (r *PostgresTeamPlannerRepository) Routines(ctx context.Context) ([]domain.TeamRoutine, error) {
 	rows, err := r.db.Query(ctx, `
 		SELECT r.id::text, r.user_id, r.title, r.companies, r.frequency, r.weekday, r.month_day, r.anchor_date::text,
-		       r.est_hours::float8, r.procedure_url, COALESCE(r.created_by, ''), COALESCE(u.name, '')
+		       r.procedure_url, COALESCE(r.created_by, ''), COALESCE(u.name, '')
 		FROM team_routines r LEFT JOIN users u ON u.id = r.created_by ORDER BY r.title`)
 	if err != nil {
 		return nil, fmt.Errorf("team routines: %w", err)
@@ -136,7 +136,7 @@ func (r *PostgresTeamPlannerRepository) Routines(ctx context.Context) ([]domain.
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.TeamRoutine, error) {
 		var t domain.TeamRoutine
 		err := row.Scan(&t.ID, &t.UserID, &t.Title, &t.Companies, &t.Frequency, &t.Weekday, &t.MonthDay,
-			&t.AnchorDate, &t.EstHours, &t.ProcedureURL, &t.CreatedBy, &t.CreatedByName)
+			&t.AnchorDate, &t.ProcedureURL, &t.CreatedBy, &t.CreatedByName)
 		return t, err
 	})
 }
@@ -145,17 +145,17 @@ func (r *PostgresTeamPlannerRepository) SaveRoutine(ctx context.Context, t *doma
 	if t.ID == "" {
 		return r.db.QueryRow(ctx, `
 			INSERT INTO team_routines (user_id, title, companies, frequency, weekday, month_day, anchor_date,
-			                           est_hours, procedure_url, created_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id::text`,
+			                           procedure_url, created_by)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id::text`,
 			t.UserID, t.Title, nonNil(t.Companies), t.Frequency, t.Weekday, t.MonthDay, t.AnchorDate,
-			t.EstHours, t.ProcedureURL, actorID).Scan(&t.ID)
+			t.ProcedureURL, actorID).Scan(&t.ID)
 	}
 	return execOne(ctx, r.db, `
 		UPDATE team_routines SET user_id = $2, title = $3, companies = $4, frequency = $5, weekday = $6,
-		       month_day = $7, anchor_date = $8, est_hours = $9, procedure_url = $10
+		       month_day = $7, anchor_date = $8, procedure_url = $9
 		WHERE id = $1`,
 		t.ID, t.UserID, t.Title, nonNil(t.Companies), t.Frequency, t.Weekday, t.MonthDay, t.AnchorDate,
-		t.EstHours, t.ProcedureURL)
+		t.ProcedureURL)
 }
 
 func (r *PostgresTeamPlannerRepository) DeleteRoutine(ctx context.Context, id string) error {
@@ -207,7 +207,7 @@ func (r *PostgresTeamPlannerRepository) SetDone(ctx context.Context, routineID, 
 }
 
 const taskCols = `t.id::text, t.title, t.notes, t.assignee_id, t.companies, t.urgency, t.due_date::text,
-	t.est_hours::float8, t.status, t.blocked_reason, t.created_by, COALESCE(u.name, ''),
+	t.status, t.blocked_reason, t.created_by, COALESCE(u.name, ''),
 	to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
 	to_char(t.assigned_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
 	to_char(t.started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
@@ -217,7 +217,7 @@ const taskCols = `t.id::text, t.title, t.notes, t.assignee_id, t.companies, t.ur
 func scanTask(row pgx.CollectableRow) (domain.TeamTask, error) {
 	var t domain.TeamTask
 	err := row.Scan(&t.ID, &t.Title, &t.Notes, &t.AssigneeID, &t.Companies, &t.Urgency, &t.DueDate,
-		&t.EstHours, &t.Status, &t.BlockedReason, &t.CreatedBy, &t.CreatedByName,
+		&t.Status, &t.BlockedReason, &t.CreatedBy, &t.CreatedByName,
 		&t.CreatedAt, &t.AssignedAt, &t.StartedAt, &t.BlockedAt, &t.DoneAt)
 	return t, err
 }
@@ -253,27 +253,27 @@ func (r *PostgresTeamPlannerRepository) Task(ctx context.Context, id string) (*d
 func (r *PostgresTeamPlannerRepository) SaveTask(ctx context.Context, t *domain.TeamTask) error {
 	if t.ID == "" {
 		return r.db.QueryRow(ctx, `
-			INSERT INTO team_tasks (title, notes, assignee_id, companies, urgency, due_date, est_hours,
+			INSERT INTO team_tasks (title, notes, assignee_id, companies, urgency, due_date,
 			                        status, blocked_reason, created_by,
 			                        started_at, blocked_at, done_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-			        CASE WHEN $8 IN ('doing', 'review', 'done') THEN now() END,
-			        CASE WHEN $8 = 'blocked' THEN now() END,
-			        CASE WHEN $8 = 'done' THEN now() END)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+			        CASE WHEN $7 IN ('doing', 'review', 'done') THEN now() END,
+			        CASE WHEN $7 = 'blocked' THEN now() END,
+			        CASE WHEN $7 = 'done' THEN now() END)
 			RETURNING id::text`,
-			t.Title, t.Notes, t.AssigneeID, nonNil(t.Companies), t.Urgency, t.DueDate, t.EstHours,
+			t.Title, t.Notes, t.AssigneeID, nonNil(t.Companies), t.Urgency, t.DueDate,
 			t.Status, t.BlockedReason, t.CreatedBy).Scan(&t.ID)
 	}
 	return execOne(ctx, r.db, `
 		UPDATE team_tasks SET title = $2, notes = $3, companies = $5, urgency = $6, due_date = $7,
-		       est_hours = $8, status = $9, blocked_reason = $10,
+		       status = $8, blocked_reason = $9,
 		       assigned_at = CASE WHEN assignee_id <> $4 THEN now() ELSE assigned_at END,
 		       assignee_id = $4,
-		       started_at  = CASE WHEN $9 IN ('doing', 'review', 'done') THEN COALESCE(started_at, now()) ELSE started_at END,
-		       blocked_at  = CASE WHEN $9 = 'blocked' THEN COALESCE(blocked_at, now()) ELSE NULL END,
-		       done_at     = CASE WHEN $9 = 'done' THEN COALESCE(done_at, now()) ELSE NULL END
+		       started_at  = CASE WHEN $8 IN ('doing', 'review', 'done') THEN COALESCE(started_at, now()) ELSE started_at END,
+		       blocked_at  = CASE WHEN $8 = 'blocked' THEN COALESCE(blocked_at, now()) ELSE NULL END,
+		       done_at     = CASE WHEN $8 = 'done' THEN COALESCE(done_at, now()) ELSE NULL END
 		WHERE id = $1`,
-		t.ID, t.Title, t.Notes, t.AssigneeID, nonNil(t.Companies), t.Urgency, t.DueDate, t.EstHours,
+		t.ID, t.Title, t.Notes, t.AssigneeID, nonNil(t.Companies), t.Urgency, t.DueDate,
 		t.Status, t.BlockedReason)
 }
 

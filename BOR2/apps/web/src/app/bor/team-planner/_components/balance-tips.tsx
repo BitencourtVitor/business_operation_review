@@ -1,19 +1,18 @@
 "use client"
 
 import { Fragment } from "react"
-import { CalendarOff, Repeat, Scale, TrendingUp } from "lucide-react"
+import { CalendarOff, Scale, TrendingUp } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { TeamBoard } from "@/services/team-planner.service"
 import { balanceTips } from "../_lib/balance"
 import type { Period } from "../_lib/plan"
 
-// Cada cenário na cor com que já aparece na grade: sobrecarga é o vermelho da
-// barra acima de 100%, ausência é o âmbar do dia de folga; rotina, a cor primária.
+// Cada cenário na cor com que já aparece na página: sobrecarga é o vermelho do
+// "Heavy" no Team Load, ausência é o âmbar do dia de folga.
 const KIND = {
   overload: { Icon: TrendingUp, label: "Overload", tone: "text-red-600 dark:text-red-400", edge: "border-l-red-500" },
   absence: { Icon: CalendarOff, label: "Absence", tone: "text-amber-600 dark:text-amber-400", edge: "border-l-amber-500" },
-  routine: { Icon: Repeat, label: "Routine", tone: "text-primary", edge: "border-l-primary" },
 }
 
 // O ícone das sugestões, depois do tipo de visualização: apagado quando não há o
@@ -47,7 +46,7 @@ export function BalanceTips({ b, period, now }: { b: TeamBoard; period: Period; 
                   {t.plan.map((p, i) => (
                     <Fragment key={i}>
                       <span className={`truncate font-medium ${p.to ? "" : "text-red-600 dark:text-red-400"}`}>
-                        {i > 0 && t.plan![i - 1].to === p.to ? "" : p.to || "No room"}
+                        {i > 0 && t.plan![i - 1].to === p.to ? "" : p.to || "Nobody"}
                       </span>
                       <span className="break-words">{p.what}</span>
                       <span className="text-right whitespace-nowrap text-muted-foreground tabular-nums">{p.note}</span>

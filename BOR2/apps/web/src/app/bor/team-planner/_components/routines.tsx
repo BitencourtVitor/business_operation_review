@@ -2,14 +2,14 @@
 
 import { useState } from "react"
 import {
-  Building2, CalendarDays, CalendarRange, Check, Hash, Link2, Loader2, Pencil, Plus, Repeat, Save, Timer,
+  Building2, CalendarDays, CalendarRange, Check, Hash, Link2, Loader2, Pencil, Plus, Repeat, Save,
   Trash2, Type, User, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { DateInput, DurationInput, Field, FieldInput, IconMultiSelect, IconSelect, NumberInput } from "@/components/common/form-fields"
+import { DateInput, Field, FieldInput, IconMultiSelect, IconSelect, NumberInput } from "@/components/common/form-fields"
 import { teamPlannerService, type Frequency, type RoutineInput, type TeamBoard, type TeamRoutine } from "@/services/team-planner.service"
-import { companyField, FREQUENCIES, origin, hours, mondayOf, parse, today, WEEKDAYS } from "../_lib/plan"
+import { companyField, FREQUENCIES, origin, mondayOf, parse, today, WEEKDAYS } from "../_lib/plan"
 import { useTeamMutation } from "../_lib/use-team-mutation"
 import { Panel, Slide, useLinger } from "./panel"
 
@@ -58,7 +58,7 @@ export function Routines({ b, open, setOpen }: { b: TeamBoard; open: boolean; se
                 <p className="truncate text-sm font-medium">{r.title}</p>
                 <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
                   {team && <><span className="font-medium text-foreground/80">{name(r.userId)}</span><Sep /></>}
-                  {describe(r)}<Sep />{hours(r.estHours)} each
+                  {describe(r)}
                   {!mine(r) && <><Sep />{origin(b, { ...r, assigneeId: r.userId })}</>}
                   {r.companies.length > 0 && <><Sep />{r.companies.join(", ")}</>}
                   {r.procedureUrl && (
@@ -101,7 +101,7 @@ export function Routines({ b, open, setOpen }: { b: TeamBoard; open: boolean; se
 function RoutineForm({ b, routine, onDone }: { b: TeamBoard; routine: TeamRoutine | null; onDone: () => void }) {
   const [f, setF] = useState<RoutineInput>(() => routine ?? {
     userId: b.me.role === "manager" ? (b.members.find(m => m.role !== "manager")?.userId ?? b.me.userId) : b.me.userId, title: "", companies: [], frequency: "daily", weekday: 1, monthDay: 1,
-    anchorDate: mondayOf(parse(today())), estHours: 0.5, procedureUrl: "",
+    anchorDate: mondayOf(parse(today())), procedureUrl: "",
   })
   const set = <K extends keyof RoutineInput>(k: K, v: RoutineInput[K]) => setF(p => ({ ...p, [k]: v }))
   const co = companyField(b, f.userId, f.companies)
@@ -126,13 +126,10 @@ function RoutineForm({ b, routine, onDone }: { b: TeamBoard; routine: TeamRoutin
           <IconMultiSelect icon={Building2} value={co.value} onChange={v => set("companies", v)} options={co.options} disabled={co.locked} />
         </Field>
       </div>
-      {/* Duração e link têm largura fixa (cabem no que mostram); a frequência fica com o resto. */}
+      {/* O link tem largura fixa (cabe no que mostra); a frequência fica com o resto. */}
       <div className={`grid gap-3 ${ROW}`}>
         <Field label="How often">
           <IconSelect<Frequency> icon={Repeat} value={f.frequency} onChange={v => set("frequency", v)} options={FREQUENCIES} />
-        </Field>
-        <Field label="Time each time">
-          <DurationInput icon={Timer} value={f.estHours} onChange={v => set("estHours", v)} aria-label="Time each time" />
         </Field>
         <Field label="Process manual page">
           <LinkField value={f.procedureUrl} onChange={v => set("procedureUrl", v)} />
@@ -170,8 +167,8 @@ function RoutineForm({ b, routine, onDone }: { b: TeamBoard; routine: TeamRoutin
   )
 }
 
-// Frequência com o que sobra; duração e link com o que mostram.
-const ROW = "sm:grid-cols-[minmax(0,1fr)_12rem_8rem]"
+// Frequência com o que sobra; o link com o que mostra.
+const ROW = "sm:grid-cols-[minmax(0,1fr)_8rem]"
 
 // O link mora num popover: o campo só diz se está preenchido ou vazio, e o
 // endereço inteiro aparece ao clicar.

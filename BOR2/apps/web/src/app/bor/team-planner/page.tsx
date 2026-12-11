@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
-  Building2, CalendarDays, CircleCheck, CloudOff, Flag, Kanban, ListFilter, Lock, Plus, RotateCw, Settings2, User, Users, X,
+  Building2, CalendarDays, ChevronsLeft, CircleCheck, CloudOff, Flag, Kanban, ListFilter, Lock, Plus, RotateCw, Settings2, User, Users, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
@@ -19,7 +19,7 @@ import {
   type Grain, type Period,
 } from "./_lib/plan"
 import { useTeamMutation } from "./_lib/use-team-mutation"
-import { CapacityGrid } from "./_components/capacity-grid"
+import { ScheduleGrid } from "./_components/schedule-grid"
 import { PeriodNav } from "./_components/period-nav"
 import { RoutineCard, TaskCard } from "./_components/task-card"
 import { TaskDialog } from "./_components/task-dialog"
@@ -33,14 +33,17 @@ import { LoadPanel, RoutinesPanel } from "./_components/side-panels"
 // Team Planner (EQ-1): as demandas da contabilidade, pedido do Diego.
 //
 // A equipe atualiza; o gestor cria, atribui e consulta. Rotina se repete
-// sozinha; tarefa é avulsa e tem fim. A Carga mostra quantas horas livres cada
-// pessoa tem no período antes de receber mais uma demanda.
+// sozinha; tarefa é avulsa e tem fim. Sem controle de horas (Diego, 11/12): a
+// tela principal é o quadro do que cada um está fazendo, e a carga vem da
+// quantidade de demandas pesada pela urgência.
 
 export default function TeamPlannerPage() {
   const now = today()
   const [grain, setGrain] = useState<Grain>("week")
   const [period, setPeriod] = useState<Period>(() => periodOf("week", today()))
-  const [view, setView] = useState<"calendar" | "board" | "deliveries">("calendar")
+  const [view, setView] = useState<"board" | "schedule" | "deliveries">("board")
+  // O que já foi feito fica recolhido; abre quando alguém precisar olhar.
+  const [showDone, setShowDone] = useState(false)
   const [person, setPerson] = useState("")
   const [company, setCompany] = useState("")
   const [urgency, setUrgency] = useState<Urgency | "">("")
@@ -99,7 +102,7 @@ export default function TeamPlannerPage() {
   const nothing = tasks.length === 0 && routineItems.length === 0
   const emptyMain = noTeam ? (
     <EmptyView icon={Users} title="No one on the team yet"
-      text={b.me.role === "manager" ? "Add the people who work here in Preferences. Their tasks, routines and hours show up on this page." : "The manager has not set up the team yet."}
+      text={b.me.role === "manager" ? "Add the people who work here in Preferences. Their tasks and routines show up on this page." : "The manager has not set up the team yet."}
       action={b.me.role === "manager" && <Button onClick={() => setDialog("team")}><Settings2 className="h-4 w-4" /> Open Preferences</Button>} />
   ) : filtering && nothing ? (
     <EmptyView icon={ListFilter} title="Nothing matches these filters" text={`No task or routine in ${label} with the filters on.`}
@@ -117,7 +120,7 @@ export default function TeamPlannerPage() {
           <div className="mr-auto">
             <h1 className="text-lg font-semibold">Team Planner</h1>
             <p className="text-xs text-muted-foreground">
-              {team ? "What the team is doing, and who has time for more." : "Only your own work: assigned to you or created by you."}
+              {team ? "What the team is doing, and who can take more." : "Only your own work: assigned to you or created by you."}
             </p>
           </div>
           {/* Sem equipe, nada de período, visões, filtros nem nova tarefa: só as Preferences, que é por onde se começa. */}
@@ -130,8 +133,8 @@ export default function TeamPlannerPage() {
           />
           <Tabs value={view} onValueChange={v => setView(v as typeof view)}>
             <TabsList>
-              <TabsTrigger value="calendar"><CalendarDays className="h-3.5 w-3.5" /> Capacity</TabsTrigger>
               <TabsTrigger value="board"><Kanban className="h-3.5 w-3.5" /> Board</TabsTrigger>
+              <TabsTrigger value="schedule"><CalendarDays className="h-3.5 w-3.5" /> Schedule</TabsTrigger>
               <TabsTrigger value="deliveries"><CircleCheck className="h-3.5 w-3.5" /> Deliveries</TabsTrigger>
             </TabsList>
           </Tabs>
@@ -154,7 +157,7 @@ export default function TeamPlannerPage() {
           {!noTeam && (<>
           {/* Cada bloco ocupa o que o conteúdo pede; se os dois não cabem, encolhem na proporção do tamanho e rolam por dentro. */}
           <aside className="flex shrink-0 flex-col gap-4 lg:min-h-0 lg:w-72">
-            <LoadPanel b={b} person={person} onPerson={setPerson} />
+            <LoadPanel b={b} now={now} person={person} onPerson={setPerson} />
             <RoutinesPanel b={b} day={isCurrent ? now : period.from} person={team ? person : b.me.userId} />
           </aside>
           </>)}
@@ -162,8 +165,8 @@ export default function TeamPlannerPage() {
           <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
             {emptyMain ?? (view === "deliveries" ? (
               <Deliveries b={b} tasks={tasks} from={period.from} to={period.to} now={now} onOpen={t => setOpen({ task: t })} />
-            ) : view === "calendar" ? (
-              <CapacityGrid b={b} period={period} now={now} tasks={tasks} person={team ? person : ""} onPerson={team ? id => setPerson(p => p === id ? "" : id) : undefined} onOpen={t => setOpen({ task: t })} onStatus={changeStatus} onOccurrence={(routineId, date) => setOcc({ routineId, date })} />
+            ) : view === "schedule" ? (
+              <ScheduleGrid b={b} period={period} now={now} tasks={tasks} person={team ? person : ""} onPerson={team ? id => setPerson(p => p === id ? "" : id) : undefined} onOpen={t => setOpen({ task: t })} onStatus={changeStatus} onOccurrence={(routineId, date) => setOcc({ routineId, date })} />
             ) : (
               <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto rounded-xl border bg-card p-3 max-md:snap-x max-md:snap-mandatory">
                 {STATUSES.map(s => {
@@ -172,6 +175,7 @@ export default function TeamPlannerPage() {
                   // To Do (não feita) ou Done (feita), pela data. Não tem urgência, então
                   // some quando o filtro de urgência está ligado.
                   const occs = s.key !== "todo" && s.key !== "done" || urgency ? [] : routineItems.filter(x => x.o.done === (s.key === "done"))
+                  const folded = s.key === "done" && !showDone
                   return (
                     <section
                       key={s.key}
@@ -186,12 +190,26 @@ export default function TeamPlannerPage() {
                         const t = b.tasks.find(x => x.id === data)
                         if (t && canEdit(b, t)) changeStatus(t, s.key)
                       }}
-                      className="flex w-[220px] min-w-[200px] shrink-0 snap-start flex-col rounded-lg border bg-muted/40 xl:flex-1"
+                      className={`flex shrink-0 snap-start flex-col rounded-lg border bg-muted/40 ${folded ? "w-12" : "w-[220px] min-w-[200px] xl:flex-1"}`}
                     >
+                      {folded ? (
+                        // Recolhida: uma faixa com o ícone, a contagem e o nome de pé. Clicar abre; soltar um cartão aqui conclui.
+                        <button type="button" onClick={() => setShowDone(true)} aria-label="Show done"
+                          className="flex flex-1 flex-col items-center gap-2 rounded-lg py-2.5 transition-colors hover:bg-muted">
+                          <s.Icon className={`h-4 w-4 shrink-0 ${s.tone}`} />
+                          <span className="rounded-full bg-background px-2 py-0.5 text-xs font-semibold tabular-nums">{items.length + occs.length}</span>
+                          <span className="text-sm font-semibold [writing-mode:vertical-rl]">{s.label}</span>
+                        </button>
+                      ) : <>
                       <header className="flex items-center gap-2 border-b px-3 py-2.5">
                         <s.Icon className={`h-4 w-4 shrink-0 ${s.tone}`} />
                         <p className="flex-1 text-sm font-semibold">{s.label}</p>
                         <span className="rounded-full bg-background px-2 py-0.5 text-xs font-semibold tabular-nums">{items.length + occs.length}</span>
+                        {s.key === "done" && (
+                          <Button size="icon-xs" variant="ghost" aria-label="Hide done" title="Hide done" onClick={() => setShowDone(false)}>
+                            <ChevronsLeft />
+                          </Button>
+                        )}
                       </header>
                       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
                         {items.map(t => (
@@ -203,6 +221,7 @@ export default function TeamPlannerPage() {
                         ))}
                         {items.length + occs.length === 0 && <p className="py-6 text-center text-xs text-muted-foreground">Nothing here.</p>}
                       </div>
+                      </>}
                     </section>
                   )
                 })}

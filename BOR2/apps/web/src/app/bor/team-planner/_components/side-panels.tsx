@@ -3,8 +3,8 @@
 import { Link2, TriangleAlert } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { teamPlannerService, type MemberLoad, type TeamBoard } from "@/services/team-planner.service"
-import { DONE, fmtShort, hours, occupancyText, occupancyTone, uncovered } from "../_lib/plan"
+import { teamPlannerService, type TeamBoard } from "@/services/team-planner.service"
+import { DONE, fmtShort, LEVELS, teamLoad, uncovered, type Load } from "../_lib/plan"
 import { useTeamMutation } from "../_lib/use-team-mutation"
 
 /** O endereço sem o https:// e cortado, para caber no tooltip. */
@@ -36,8 +36,10 @@ function LinkButton({ url }: { url: string }) {
 
 const Sep = () => <span className="h-3 w-px bg-border" aria-hidden />
 
-function LoadBar({ name, l, active, onClick }: { name: string; l: MemberLoad; active?: boolean; onClick?: () => void }) {
-  const pct = Math.round(l.occupancy)
+// A linha da carga: o nível (comparado com a média da equipe) e a barra (comparada
+// com o mais carregado). Quem vê só o seu não tem com quem comparar: sem nível nem barra.
+function LoadBar({ name, l, compare, active, onClick }: { name: string; l: Load; compare: boolean; active?: boolean; onClick?: () => void }) {
+  const lv = LEVELS[l.level]
   return (
     <button
       type="button" onClick={onClick} disabled={!onClick}
@@ -45,39 +47,38 @@ function LoadBar({ name, l, active, onClick }: { name: string; l: MemberLoad; ac
     >
       <span className="flex items-center justify-between gap-2 text-sm">
         <span className="truncate font-medium">{name}</span>
-        <span className={`font-semibold tabular-nums ${occupancyText(pct)}`}>{pct}%</span>
+        {(compare || l.level === "out") && <span className={`text-xs font-semibold ${lv.text}`}>{lv.label}</span>}
       </span>
-      <span className="h-1.5 overflow-hidden rounded-full bg-muted">
-        <span className={`block h-full ${occupancyTone(pct)}`} style={{ width: `${Math.min(100, pct)}%` }} />
-      </span>
+      {compare && (
+        <span className="h-1.5 overflow-hidden rounded-full bg-muted">
+          <span className={`block h-full ${lv.bar}`} style={{ width: `${l.width}%` }} />
+        </span>
+      )}
       <span className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground tabular-nums">
         <span className="flex items-center gap-1.5">
-          {hours(l.routineHours + l.taskHours)} of {hours(l.available)}<Sep />routine {hours(l.routineHours)}
+          {l.tasks} {l.tasks === 1 ? "task" : "tasks"}<Sep />{l.routines} {l.routines === 1 ? "routine" : "routines"}
         </span>
-        <span className={`font-medium ${l.free < 0 ? "text-red-600 dark:text-red-400" : "text-foreground"}`}>
-          {l.free < 0 ? `${hours(-l.free)} over` : `${hours(l.free)} free`}
-        </span>
+        {l.late > 0 && <span className="font-medium text-red-600 dark:text-red-400">{l.late} late</span>}
       </span>
     </button>
   )
 }
 
 /** Carga do período: a equipe para o gestor e o lead (clicar filtra), a própria para o membro. */
-export function LoadPanel({ b, person, onPerson }: { b: TeamBoard; person: string; onPerson: (id: string) => void }) {
+export function LoadPanel({ b, now, person, onPerson }: { b: TeamBoard; now: string; person: string; onPerson: (id: string) => void }) {
   const team = b.me.role !== "member"
-  // O gestor distribui; a carga que importa é a de quem recebe.
-  const rows = b.load.filter(l => team ? b.members.find(m => m.userId === l.userId)?.role !== "manager" : l.userId === b.me.userId)
+  const rows = teamLoad(b, now).filter(l => team || l.userId === b.me.userId)
   return (
     <section className="flex min-h-0 flex-[0_1_auto] flex-col gap-2 rounded-xl border bg-card p-3">
       <header className="flex shrink-0 items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold">{team ? "Team Load" : "My Capacity"}</h2>
+        <h2 className="text-sm font-semibold">{team ? "Team Load" : "My Work"}</h2>
         {team && rows.length > 0 && <span className="text-[11px] text-muted-foreground">Click to filter</span>}
       </header>
       <div className="grid min-h-0 flex-1 content-start gap-2 overflow-y-auto">
       {rows.length === 0 && <p className="py-2 text-center text-xs text-muted-foreground">No one on the team yet.</p>}
       {rows.map(l => (
         <LoadBar
-          key={l.userId} l={l}
+          key={l.userId} l={l} compare={team && rows.length > 1}
           name={b.members.find(m => m.userId === l.userId)?.name ?? ""}
           active={person === l.userId}
           onClick={team ? () => onPerson(person === l.userId ? "" : l.userId) : undefined}
@@ -112,15 +113,12 @@ export function RoutinesPanel({ b, day, person }: { b: TeamBoard; day: string; p
           <label key={r.id} title={warn ?? undefined} className={`flex items-start gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted/60 ${own ? "cursor-pointer" : ""} ${o.done ? DONE : ""}`}>
             <Checkbox className="mt-0.5" checked={o.done} disabled={!own || toggle.isPending} onCheckedChange={v => toggle.mutate({ id: r.id, done: !!v })} />
             <span className="min-w-0 flex-1">
-              {/* Título inteiro (quebra linha); quem faz e quanto tempo, embaixo. */}
+              {/* Título inteiro (quebra linha); quem faz, embaixo (só para quem vê a equipe). */}
               <span className={`block leading-snug break-words ${warn && !o.done ? "text-amber-600 dark:text-amber-400" : ""}`}>
                 {warn && <TriangleAlert className="mr-1 inline h-3.5 w-3.5 -translate-y-px text-amber-500" aria-label="Uncovered" />}
                 {r.title}
               </span>
-              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
-                {team && <><span>{b.members.find(m => m.userId === r.userId)?.name}</span><span className="h-3 w-px bg-border" aria-hidden /></>}
-                {hours(r.estHours)}
-              </span>
+              {team && <span className="block text-[11px] text-muted-foreground">{b.members.find(m => m.userId === r.userId)?.name}</span>}
             </span>
             {r.procedureUrl && <LinkButton url={r.procedureUrl} />}
           </label>

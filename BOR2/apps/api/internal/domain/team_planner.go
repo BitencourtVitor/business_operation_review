@@ -7,7 +7,7 @@ import "time"
 type TeamRole string
 
 const (
-	TeamRoleManager TeamRole = "manager" // cria, atribui e vê tudo; define as horas de cada um
+	TeamRoleManager TeamRole = "manager" // cria, atribui e vê tudo
 	TeamRoleLead    TeamRole = "lead"    // vê a equipe e passa demanda
 	TeamRoleMember  TeamRole = "member"  // vê e mexe só no que é seu
 )
@@ -16,11 +16,10 @@ const (
 func (r TeamRole) SeesAll() bool { return r == TeamRoleManager || r == TeamRoleLead }
 
 type TeamMember struct {
-	UserID      string   `json:"userId"`
-	Name        string   `json:"name"`
-	Role        TeamRole `json:"role"`
-	WeeklyHours float64  `json:"weeklyHours"`
-	Companies   []string `json:"companies"` // empresas da Premium que a pessoa atende
+	UserID    string   `json:"userId"`
+	Name      string   `json:"name"`
+	Role      TeamRole `json:"role"`
+	Companies []string `json:"companies"` // empresas da Premium que a pessoa atende
 }
 
 type TeamAbsence struct {
@@ -41,7 +40,6 @@ type TeamRoutine struct {
 	Weekday      *int     `json:"weekday"`   // 1 = segunda ... 5 = sexta
 	MonthDay     *int     `json:"monthDay"`
 	AnchorDate   *string  `json:"anchorDate"`
-	EstHours     float64  `json:"estHours"`
 	ProcedureURL string   `json:"procedureUrl"`
 	// Quem cadastrou (a própria pessoa ou o gestor): o "Assigned by" do cartão.
 	CreatedBy     string `json:"createdBy"`
@@ -65,7 +63,6 @@ type TeamTask struct {
 	Companies     []string `json:"companies"`
 	Urgency       string   `json:"urgency"` // high | medium | low
 	DueDate       *string  `json:"dueDate"`
-	EstHours      float64  `json:"estHours"`
 	Status        string   `json:"status"` // todo | doing | blocked | review | done
 	BlockedReason string   `json:"blockedReason"`
 	CreatedBy     string   `json:"createdBy"`
@@ -84,16 +81,6 @@ var (
 	Frequencies   = map[string]bool{"daily": true, "weekly": true, "biweekly": true, "monthly": true}
 	AbsenceKinds  = map[string]bool{"vacation": true, "day_off": true, "holiday": true, "sick_leave": true, "other_leave": true}
 )
-
-// MemberLoad é a linha da Carga da equipe.
-type MemberLoad struct {
-	UserID       string  `json:"userId"`
-	Available    float64 `json:"available"` // horas da semana menos ausências
-	RoutineHours float64 `json:"routineHours"`
-	TaskHours    float64 `json:"taskHours"`
-	Free         float64 `json:"free"`
-	Occupancy    float64 `json:"occupancy"` // % de (rotina + tarefa) sobre o disponível
-}
 
 func parseDay(s string) time.Time {
 	t, _ := time.Parse(dateLayout, s)
@@ -163,64 +150,6 @@ func Between(r TeamRoutine, from, to time.Time) []string {
 		}
 	}
 	return out
-}
-
-// TaskCountsIn diz se a tarefa aberta ocupa o período. Vale o prazo; sem
-// prazo, o dia em que foi atribuída. Tarefa atrasada segue contando no período
-// que contém hoje até ser concluída.
-func TaskCountsIn(t TeamTask, from, to, today time.Time) bool {
-	if t.Status == "done" {
-		return false
-	}
-	ref := ""
-	if t.DueDate != nil {
-		ref = *t.DueDate
-	} else if len(t.AssignedAt) >= 10 {
-		ref = t.AssignedAt[:10]
-	}
-	if ref == "" {
-		return false
-	}
-	f, e, now := from.Format(dateLayout), to.Format(dateLayout), today.Format(dateLayout)
-	return ref >= f && ref <= e || ref < f && now >= f && now <= e
-}
-
-// Load calcula a carga de uma pessoa no período (semana, quinzena, mês):
-// livres = disponíveis - ausências - rotinas do período - tarefas abertas do período.
-// Cada dia útil vale um quinto das horas semanais; ausência tira o dia.
-func Load(m TeamMember, absences []TeamAbsence, routines []TeamRoutine, tasks []TeamTask, from, to, today time.Time) MemberLoad {
-	daily := m.WeeklyHours / 5
-	l := MemberLoad{UserID: m.UserID}
-	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
-		if d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
-			continue
-		}
-		day, off := d.Format(dateLayout), false
-		for _, a := range absences {
-			if a.UserID == m.UserID && day >= a.StartDate && day <= a.EndDate {
-				off = true
-				break
-			}
-		}
-		if !off {
-			l.Available += daily
-		}
-	}
-	for _, r := range routines {
-		if r.UserID == m.UserID {
-			l.RoutineHours += r.EstHours * float64(len(Between(r, from, to)))
-		}
-	}
-	for _, t := range tasks {
-		if t.AssigneeID == m.UserID && TaskCountsIn(t, from, to, today) {
-			l.TaskHours += t.EstHours
-		}
-	}
-	l.Free = l.Available - l.RoutineHours - l.TaskHours
-	if l.Available > 0 {
-		l.Occupancy = (l.RoutineHours + l.TaskHours) / l.Available * 100
-	}
-	return l
 }
 
 // TeamComment é um comentário numa tarefa ou numa ocorrência de rotina.

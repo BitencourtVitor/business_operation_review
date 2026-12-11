@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestOccurrencesAndLoad(t *testing.T) {
+func TestOccurrences(t *testing.T) {
 	i := func(v int) *int { return &v }
 	s := func(v string) *string { return &v }
 	ws := parseDay("2026-12-14") // segunda
@@ -32,24 +32,6 @@ func TestOccurrencesAndLoad(t *testing.T) {
 	// 31 em novembro (30 dias, segunda 30/11) cai no último dia.
 	if got := Occurrences(TeamRoutine{Frequency: "monthly", MonthDay: i(31)}, parseDay("2026-11-30")); !reflect.DeepEqual(got, []string{"2026-11-30"}) {
 		t.Errorf("monthly 31 in november: %v", got)
-	}
-
-	m := TeamMember{UserID: "u", WeeklyHours: 40}
-	today := parseDay("2026-12-16")
-	l := Load(m,
-		[]TeamAbsence{{UserID: "u", StartDate: "2026-12-18", EndDate: "2026-12-25"}},
-		[]TeamRoutine{{UserID: "u", Frequency: "daily", EstHours: 0.5}},
-		[]TeamTask{
-			{AssigneeID: "u", Status: "todo", DueDate: s("2026-12-17"), EstHours: 6},
-			{AssigneeID: "u", Status: "doing", DueDate: s("2026-12-01"), EstHours: 4}, // atrasada, conta na semana atual
-			{AssigneeID: "u", Status: "done", DueDate: s("2026-12-15"), EstHours: 9},
-			{AssigneeID: "u", Status: "todo", AssignedAt: "2026-12-15T10:00:00Z", EstHours: 2}, // sem prazo
-			{AssigneeID: "u", Status: "todo", DueDate: s("2026-12-22"), EstHours: 5},           // semana que vem
-		},
-		ws, ws.AddDate(0, 0, 6), today)
-	want := MemberLoad{UserID: "u", Available: 32, RoutineHours: 2.5, TaskHours: 12, Free: 17.5, Occupancy: 14.5 / 32 * 100}
-	if l != want {
-		t.Errorf("load: got %+v want %+v", l, want)
 	}
 
 	// Mês: dezembro de 2026 tem 23 dias úteis; a diária só cai neles.
