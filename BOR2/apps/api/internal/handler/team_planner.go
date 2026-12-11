@@ -107,13 +107,12 @@ func (h *TeamPlannerHandler) SetRoutineDone(c *fiber.Ctx) error {
 
 func (h *TeamPlannerHandler) SetMember(c *fiber.Ctx) error {
 	var body struct {
-		WeeklyHours float64  `json:"weeklyHours"`
-		Companies   []string `json:"companies"`
+		Companies []string `json:"companies"`
 	}
 	if err := c.BodyParser(&body); err != nil {
 		return teamError(c, domain.ErrBadRequest)
 	}
-	if err := h.svc.SetMember(c.Context(), teamActor(c), c.Params("userId"), body.WeeklyHours, body.Companies); err != nil {
+	if err := h.svc.SetMember(c.Context(), teamActor(c), c.Params("userId"), body.Companies); err != nil {
 		return teamError(c, err)
 	}
 	h.log(c, "update", "team_members", c.Params("userId"))

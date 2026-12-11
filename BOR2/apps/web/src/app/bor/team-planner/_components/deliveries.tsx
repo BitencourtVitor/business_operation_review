@@ -65,7 +65,6 @@ export function Deliveries({ b, tasks, from, to, now, onOpen }: {
           { label: "Person", cell: name },
           { label: "Due", align: "text-center", cell: t => fmtShort(t.dueDate!) },
           { label: "Late by", cell: t => <span className="font-medium text-red-600 dark:text-red-400">{lateBy(t)}d</span>, align: "text-center" },
-          { label: "Estimated", cell: t => hours(t.estHours), align: "text-center" },
         ]} />
         <Table title="Delivered in this period" empty={{ icon: Clock, title: "Nothing delivered yet", text: "Tasks marked as Done in this period show up here." }} icon={<CircleCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />} items={done} onOpen={onOpen} b={b} cols={[
           { label: "Person", cell: name },

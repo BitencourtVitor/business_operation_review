@@ -33,7 +33,6 @@ type TeamBoard struct {
 	From        string                     `json:"from"`
 	To          string                     `json:"to"`
 	Members     []domain.TeamMember        `json:"members"`
-	Load        []domain.MemberLoad        `json:"load"`
 	Tasks       []domain.TeamTask          `json:"tasks"`
 	Routines    []domain.TeamRoutine       `json:"routines"`
 	Occurrences []domain.RoutineOccurrence `json:"occurrences"`
@@ -83,7 +82,7 @@ func isMember(members []domain.TeamMember, id string) bool {
 }
 
 // Board é o período inteiro numa chamada (dia, semana, quinzena ou mês, de
-// from a to): equipe, carga, tarefas e rotinas visíveis para quem pede. Sem
+// from a to): equipe, tarefas, rotinas e ausências visíveis para quem pede. Sem
 // período, a semana atual.
 func (s *TeamPlannerService) Board(ctx context.Context, a TeamActor, fromS, toS string) (*TeamBoard, error) {
 	me, members, err := s.actor(ctx, a)
@@ -126,7 +125,7 @@ func (s *TeamPlannerService) Board(ctx context.Context, a TeamActor, fromS, toS 
 	}
 
 	sees := func(id string) bool { return me.Role.SeesAll() || id == me.UserID }
-	b := &TeamBoard{Me: me, From: from, To: to, Members: []domain.TeamMember{}, Load: []domain.MemberLoad{},
+	b := &TeamBoard{Me: me, From: from, To: to, Members: []domain.TeamMember{},
 		Tasks: []domain.TeamTask{}, Routines: []domain.TeamRoutine{}, Occurrences: []domain.RoutineOccurrence{},
 		Absences: []domain.TeamAbsence{}}
 	for _, m := range members {
@@ -134,7 +133,6 @@ func (s *TeamPlannerService) Board(ctx context.Context, a TeamActor, fromS, toS 
 			continue
 		}
 		b.Members = append(b.Members, m)
-		b.Load = append(b.Load, domain.Load(m, absences, routines, tasks, start, end, today))
 	}
 	for _, t := range tasks {
 		if sees(t.AssigneeID) {
@@ -187,7 +185,7 @@ func (s *TeamPlannerService) SaveTask(ctx context.Context, a TeamActor, t *domai
 	}
 	switch {
 	case t.Title == "", !domain.TaskStatuses[t.Status], !domain.TaskUrgencies[t.Urgency],
-		t.EstHours < 0, !validDate(t.DueDate), !isMember(members, t.AssigneeID):
+		!validDate(t.DueDate), !isMember(members, t.AssigneeID):
 		return domain.ErrBadRequest
 	case t.Status == "blocked" && t.BlockedReason == "":
 		return fmt.Errorf("%w: blocked needs a reason", domain.ErrBadRequest)
@@ -276,7 +274,7 @@ func (s *TeamPlannerService) SaveRoutine(ctx context.Context, a TeamActor, r *do
 		r.MonthDay = nil
 	}
 	switch {
-	case r.Title == "", !domain.Frequencies[r.Frequency], r.EstHours < 0, !isMember(members, r.UserID),
+	case r.Title == "", !domain.Frequencies[r.Frequency], !isMember(members, r.UserID),
 		(r.Frequency == "weekly" || r.Frequency == "biweekly") && r.Weekday == nil,
 		r.Frequency == "biweekly" && (r.AnchorDate == nil || !validDate(r.AnchorDate)),
 		r.Frequency == "monthly" && r.MonthDay == nil:
@@ -319,10 +317,9 @@ func (s *TeamPlannerService) SetRoutineDone(ctx context.Context, a TeamActor, id
 	return s.repo.SetDone(ctx, id, date, done)
 }
 
-// SetMember: só o gestor define as horas por semana de cada um e as empresas
-// que a pessoa atende. Quem é da equipe e o papel vêm das permissões
+// SetMember: só o gestor define as empresas que a pessoa atende. Quem é da equipe e o papel vêm das permissões
 // (Settings), não daqui.
-func (s *TeamPlannerService) SetMember(ctx context.Context, a TeamActor, userID string, hours float64, companies []string) error {
+func (s *TeamPlannerService) SetMember(ctx context.Context, a TeamActor, userID string, companies []string) error {
 	me, members, err := s.actor(ctx, a)
 	if err != nil {
 		return err
@@ -330,10 +327,10 @@ func (s *TeamPlannerService) SetMember(ctx context.Context, a TeamActor, userID 
 	if me.Role != domain.TeamRoleManager {
 		return domain.ErrForbidden
 	}
-	if !isMember(members, userID) || hours < 0 || hours > 80 {
+	if !isMember(members, userID) {
 		return domain.ErrBadRequest
 	}
-	return s.repo.SetMember(ctx, userID, hours, companies)
+	return s.repo.SetMember(ctx, userID, companies)
 }
 
 // Absences lista as ausências que tocam o período, de quem o pedinte enxerga.
@@ -383,7 +380,7 @@ func (s *TeamPlannerService) SetAccess(ctx context.Context, a TeamActor, userID,
 	return s.repo.SetAccess(ctx, userID, level)
 }
 
-// Ausências: o gestor lança (reduzem a capacidade, que é decisão dele).
+// Ausências: o gestor lança (a pessoa fora não recebe demanda naqueles dias).
 func (s *TeamPlannerService) AddAbsence(ctx context.Context, a TeamActor, x *domain.TeamAbsence) error {
 	me, members, err := s.actor(ctx, a)
 	if err != nil {
@@ -392,7 +389,7 @@ func (s *TeamPlannerService) AddAbsence(ctx context.Context, a TeamActor, x *dom
 	if me.Role != domain.TeamRoleManager {
 		return domain.ErrForbidden
 	}
-	// Gestor não tem ausência: não tem carga no planner.
+	// Gestor não tem ausência: não recebe demanda no planner.
 	if !isMember(members, x.UserID) || roleOf(members, x.UserID) == domain.TeamRoleManager || !domain.AbsenceKinds[x.Kind] || !validDate(&x.StartDate) || !validDate(&x.EndDate) || x.EndDate < x.StartDate {
 		return domain.ErrBadRequest
 	}

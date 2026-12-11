@@ -1,15 +1,15 @@
 "use client"
 
 import { useState } from "react"
-import { Ban, Building2, CircleAlert, CalendarClock, CircleDot, Flag, Loader2, Save, Timer, Trash2, Type, User, X } from "lucide-react"
+import { Ban, Building2, CircleAlert, CalendarClock, CircleDot, Flag, Loader2, Save, Trash2, Type, User, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { CommentPanel } from "@/components/common/comment-thread"
-import { DateInput, DurationInput, Field, FieldInput, IconMultiSelect, IconSelect } from "@/components/common/form-fields"
+import { DateInput, Field, FieldInput, IconMultiSelect, IconSelect } from "@/components/common/form-fields"
 import { HoldButton } from "@/components/common/hold-button"
 import { teamPlannerService, type TaskInput, type TaskStatus, type TeamBoard, type TeamTask, type Urgency } from "@/services/team-planner.service"
-import { canEdit, companyField, fmtShort, hours, STATUS_OPTIONS, URGENCIES } from "../_lib/plan"
+import { canEdit, companyField, fmtShort, LEVELS, STATUS_OPTIONS, teamLoad, today, URGENCIES } from "../_lib/plan"
 import { useTeamMutation } from "../_lib/use-team-mutation"
 
 const stamp = (s: string | null) => s ? new Date(s).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null
@@ -21,7 +21,7 @@ export function TaskDialog({ b, task, askBlock = false, onClose }: {
 }) {
   const [f, setF] = useState<TaskInput>(() => task
     ? { ...task, status: askBlock ? "blocked" : task.status }
-    : { title: "", notes: "", assigneeId: b.me.role === "manager" ? b.members[0]?.userId ?? "" : b.me.userId, companies: [], urgency: "medium", dueDate: null, estHours: 1, status: "todo", blockedReason: "" })
+    : { title: "", notes: "", assigneeId: b.me.role === "manager" ? b.members[0]?.userId ?? "" : b.me.userId, companies: [], urgency: "medium", dueDate: null, status: "todo", blockedReason: "" })
   const set = <K extends keyof TaskInput>(k: K, v: TaskInput[K]) => setF(p => ({ ...p, [k]: v }))
   const editable = !task || canEdit(b, task)
   const canDelete = task && (b.me.role === "manager" || (task.createdBy === b.me.userId && task.assigneeId === b.me.userId))
@@ -76,29 +76,21 @@ export function TaskDialog({ b, task, askBlock = false, onClose }: {
                 placeholder="e.g. Waiting for the accountant" autoFocus={askBlock} />
             </Field>
           )}
-          <div className="flex flex-wrap items-end gap-3">
-            <Field label="Estimated time" className="w-48">
-              <DurationInput icon={Timer} value={f.estHours} onChange={v => set("estHours", v)} aria-label="Estimated time" />
-            </Field>
-            {/* Antes de atribuir, quanto a pessoa ainda tem livre no período aberto na página. */}
-            {!task && (() => {
-              const l = b.load.find(x => x.userId === f.assigneeId)
-              if (!l) return null
-              const after = l.free - f.estHours
-              // Quem cria para si lê "You"; o gestor lê o nome. O período vai por extenso.
-              const self = f.assigneeId === b.me.userId
-              const who = self ? "You" : b.members.find(m => m.userId === f.assigneeId)?.name.split(" ")[0]
-              const when = `${fmtShort(b.from)} to ${fmtShort(b.to)}`
-              return (
-                <p className={`flex h-8 min-w-0 flex-1 items-center gap-1.5 text-xs ${after < 0 ? "text-red-600 dark:text-red-400" : "text-muted-foreground"}`}>
-                  {after < 0 && <CircleAlert className="h-3.5 w-3.5 shrink-0" />}
-                  {after < 0 ? `${who} would be ${hours(-after)} over capacity in ${when}.`
-                    : after === 0 ? `This task fills all of ${self ? "your" : `${who}'s`} free time in ${when}.`
-                    : `${who} ${self ? "keep" : "keeps"} ${hours(after)} free in ${when} after this task.`}
-                </p>
-              )
-            })()}
-          </div>
+          {/* Antes de passar a demanda, o que a pessoa já tem no período aberto na página. */}
+          {!task && b.me.role !== "member" && (() => {
+            const l = teamLoad(b, today()).find(x => x.userId === f.assigneeId)
+            if (!l) return null
+            const who = b.members.find(m => m.userId === f.assigneeId)?.name.split(" ")[0]
+            const heavy = l.level === "heavy" || l.level === "out"
+            const what = [`${l.tasks} open ${l.tasks === 1 ? "task" : "tasks"}`, `${l.routines} ${l.routines === 1 ? "routine" : "routines"}`, l.late ? `${l.late} late` : ""].filter(Boolean).join(", ")
+            return (
+              <p className={`flex items-center gap-1.5 text-xs ${heavy ? LEVELS[l.level].text : "text-muted-foreground"}`}>
+                {heavy && <CircleAlert className="h-3.5 w-3.5 shrink-0" />}
+                {l.level === "out" ? `${who} is out for the whole of ${fmtShort(b.from)} to ${fmtShort(b.to)}.`
+                  : `${who} has ${what} in ${fmtShort(b.from)} to ${fmtShort(b.to)}. Load: ${LEVELS[l.level].label}.`}
+              </p>
+            )
+          })()}
           <Field label="Notes">
             <Textarea value={f.notes} onChange={e => set("notes", e.target.value)} rows={3} placeholder="Context and how to do it" />
           </Field>

@@ -3,14 +3,14 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
-  Award, Building2, CalendarMinus, Eye, CalendarPlus, Loader2, Plus, Save, Settings2, Timer, Trash2, User, X,
+  Award, Building2, CalendarMinus, Eye, CalendarPlus, Loader2, Plus, Save, Settings2, Trash2, User, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
-import { DateInput, Field, IconMultiSelect, IconSelect, NumberInput } from "@/components/common/form-fields"
+import { DateInput, Field, IconMultiSelect, IconSelect } from "@/components/common/form-fields"
 import { teamPlannerService, type AbsenceKind, type TeamBoard, type TeamMember, type TeamRole } from "@/services/team-planner.service"
-import { ABSENCE_KINDS, COMPANY_OPTIONS, contains, fmtShort, hours as fmtHours, periodLabel, periodOf, shift, today, type Grain, type Period } from "../_lib/plan"
+import { ABSENCE_KINDS, COMPANY_OPTIONS, contains, fmtShort, periodLabel, periodOf, shift, today, type Grain, type Period } from "../_lib/plan"
 import { PeriodNav } from "./period-nav"
 import { Panel } from "./panel"
 import { Routines } from "./routines"
@@ -28,7 +28,7 @@ const ROLE: Record<TeamRole, { label: string; Icon: React.ElementType; tone: str
 // que pode ver é do Settings (permissão Team Planner).
 export function TeamDialog({ b, onClose }: { b: TeamBoard; onClose: () => void }) {
   const manager = b.me.role === "manager"
-  const [open, setOpen] = useState({ hours: manager, absences: false, routines: !manager })
+  const [open, setOpen] = useState({ people: manager, absences: false, routines: !manager })
   return (
     <Dialog open onOpenChange={o => !o && onClose()}>
       <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
@@ -38,7 +38,7 @@ export function TeamDialog({ b, onClose }: { b: TeamBoard; onClose: () => void }
         <div className="-mx-1 grid min-h-0 flex-1 content-start gap-3 overflow-y-auto px-1">
           {manager && (
             <>
-              <People b={b} open={open.hours} setOpen={v => setOpen(p => ({ ...p, hours: v }))} />
+              <People b={b} open={open.people} setOpen={v => setOpen(p => ({ ...p, people: v }))} />
               <Absences b={b} open={open.absences} setOpen={v => setOpen(p => ({ ...p, absences: v }))} />
             </>
           )}
@@ -66,13 +66,13 @@ function People({ b, open, setOpen }: { b: TeamBoard; open: boolean; setOpen: (v
   const close = () => { setAdding(false); setWho(""); setLevel("read"); setCompanies([]) }
   const add = useTeamMutation(async () => {
     await teamPlannerService.setAccess(who, level)
-    await teamPlannerService.setMember(who, 40, companies)
+    await teamPlannerService.setMember(who, companies)
   }, close)
   return (
     <Panel
       title="People" open={open} onToggle={() => setOpen(!open)}
-      hint="Who is on the team, what they see, the companies they serve and their hours per week."
-      summary={`${b.members.length} people | ${fmtHours(b.members.reduce((s, m) => s + m.weeklyHours, 0))} a week`}
+      hint="Who is on the team, what they see and the companies they serve."
+      summary={`${b.members.length} ${b.members.length === 1 ? "person" : "people"}`}
       actions={<Button disabled={adding} onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add person</Button>}
       top={adding && (
         <div className="grid gap-3 rounded-md border border-primary/40 bg-background p-3">
@@ -105,20 +105,19 @@ function People({ b, open, setOpen }: { b: TeamBoard; open: boolean; setOpen: (v
 }
 
 function MemberRow({ m }: { m: TeamMember }) {
-  const [hours, setHours] = useState(m.weeklyHours)
   const [companies, setCompanies] = useState(m.companies ?? [])
   // O que a pessoa vê (Own work ou Sees the team) é a mesma permissão do Manage Access.
   const [level, setLevel] = useState<"read" | "write">(m.role === "lead" ? "write" : "read")
   const levelChanged = level !== (m.role === "lead" ? "write" : "read")
-  const changed = levelChanged || hours !== m.weeklyHours || companies.join() !== (m.companies ?? []).join()
+  const changed = levelChanged || companies.join() !== (m.companies ?? []).join()
   const save = useTeamMutation(async () => {
     if (levelChanged) await teamPlannerService.setAccess(m.userId, level)
-    await teamPlannerService.setMember(m.userId, hours, companies)
+    await teamPlannerService.setMember(m.userId, companies)
   })
   const remove = useTeamMutation(() => teamPlannerService.setAccess(m.userId, ""))
   const role = ROLE[m.role]
   return (
-    // Duas linhas: o nome com salvar e remover; embaixo, os três campos com a largura toda.
+    // Duas linhas: o nome com salvar e remover; embaixo, os dois campos com a largura toda.
     <div className="grid gap-2 rounded-md border bg-background p-3">
       <div className="flex items-center gap-2">
         <role.Icon className={`h-4 w-4 shrink-0 ${role.tone}`} aria-label={role.label} />
@@ -133,10 +132,9 @@ function MemberRow({ m }: { m: TeamMember }) {
           <Trash2 className="h-4 w-4" />
         </Button>
       </div>
-      <div className="grid gap-2 sm:grid-cols-[4fr_5fr_3fr]">
+      <div className="grid gap-2 sm:grid-cols-[2fr_3fr]">
         <Field label="Sees"><IconSelect icon={Eye} value={level} onChange={v => setLevel(v)} options={ACCESS} /></Field>
         <Field label="Companies"><IconMultiSelect icon={Building2} value={companies} onChange={setCompanies} options={COMPANY_OPTIONS} /></Field>
-        <Field label="Hours per week"><NumberInput icon={Timer} value={hours} step={0.5} max={80} onChange={setHours} aria-label={`Hours per week for ${m.name}`} /></Field>
       </div>
     </div>
   )
@@ -154,7 +152,7 @@ function Absences({ b, open, setOpen }: { b: TeamBoard; open: boolean; setOpen: 
     queryKey: ["team-planner", "absences", period.from, period.to],
     queryFn: () => teamPlannerService.absences(period.from, period.to),
   })
-  // Gestor não entra em ausência: ele não tem carga no planner.
+  // Gestor não entra em ausência: ele não recebe demanda no planner.
   const people = b.members.filter(m => m.role !== "manager")
   const blank = { userId: people[0]?.userId ?? "", startDate: null as string | null, endDate: null as string | null, kind: "vacation" as AbsenceKind, note: "" }
   const [f, setF] = useState(blank)

@@ -48,12 +48,13 @@ export const ABSENCE_KINDS: { value: AbsenceKind; label: string; Icon: React.Ele
 
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
 
-/** O passo seguinte do cartão, em um clique. */
-export const NEXT: Partial<Record<TaskStatus, { to: TaskStatus; label: string }>> = {
-  todo: { to: "doing", label: "Start" },
-  doing: { to: "done", label: "Finish" },
-  blocked: { to: "doing", label: "Resume" },
-  review: { to: "done", label: "Approve" },
+/** Para onde o cartão anda a partir de cada status, em um clique (o mais comum por último). */
+export const MOVES: Record<TaskStatus, { to: TaskStatus; label: string }[]> = {
+  todo: [{ to: "doing", label: "Start" }],
+  doing: [{ to: "blocked", label: "Block" }, { to: "review", label: "Review" }, { to: "done", label: "Finish" }],
+  blocked: [{ to: "doing", label: "Resume" }],
+  review: [{ to: "doing", label: "Rework" }, { to: "done", label: "Approve" }],
+  done: [{ to: "todo", label: "Reopen" }],
 }
 
 export const iso = (d: Date) =>
@@ -116,11 +117,19 @@ export const contains = (p: Period, day: string) => day >= p.from && day <= p.to
 /** O dia útil em que a data aparece no calendário: sábado e domingo vão para a sexta. */
 export const weekdayOf = (s: string) => { const g = parse(s).getDay(); return g === 6 ? addDays(s, -1) : g === 0 ? addDays(s, -2) : s }
 
-/** Duração em horas e minutos: 1.5 vira "1h 30m"; 0.25 vira "15m". */
+/** Duração legível: 1.5 vira "1h 30m"; 0.25 vira "15m". */
 export const hours = (n: number) => {
   const t = Math.round(Math.abs(n) * 60), h = Math.floor(t / 60), m = t % 60
   return h && m ? `${h}h ${m}m` : m ? `${m}m` : `${h}h`
 }
+
+// Carga sem horas (Diego, 11/12): o que pesa é quanto a pessoa tem para fazer.
+// Cada demanda aberta vale pela urgência; a ocorrência de rotina vale como baixa.
+export const WEIGHT: Record<Urgency, number> = { high: 3, medium: 2, low: 1 }
+export const ROUTINE_WEIGHT = 1
+/** Acima da média da equipe: a partir daqui é "Busy" (âmbar) e "Heavy" (vermelho). */
+export const BUSY = 1.1
+export const HEAVY = 1.3
 
 /** Onde a tarefa cai no calendário: concluída, no dia em que fechou; aberta,
  * no prazo (sem prazo, no dia em que foi atribuída); aberta e atrasada, em hoje. */
@@ -151,9 +160,9 @@ export function uncovered(b: TeamBoard, userId: string, day: string, done: boole
 export const UNCOVERED = "border-amber-500/70 bg-amber-500/10"
 
 /**
- * O dia de uma pessoa: rotinas e tarefas que caem nele, as horas usadas e a
- * capacidade (um quinto da semana; zero se ausente). `shown` são as tarefas que
- * aparecem (o filtro só esconde); as horas contam todas, porque a carga não muda.
+ * O dia de uma pessoa: rotinas e tarefas que caem nele, quantas estão abertas e
+ * o peso delas. `shown` são as tarefas que aparecem (o filtro só esconde); a
+ * carga conta todas, porque ela não muda com o filtro.
  */
 export function dayCell(b: TeamBoard, m: TeamMember, day: string, now: string, shown: TeamTask[] = b.tasks) {
   const routines = b.occurrences
@@ -162,11 +171,51 @@ export function dayCell(b: TeamBoard, m: TeamMember, day: string, now: string, s
     .filter((x): x is { o: RoutineOccurrence; r: TeamRoutine } => !!x.r && x.r.userId === m.userId)
   const onDay = (t: TeamTask) => t.assigneeId === m.userId && weekdayOf(taskDay(t, now)) === day
   const dayTasks = shown.filter(onDay)
-  const used = routines.reduce((s, x) => s + x.r.estHours, 0) + b.tasks.filter(t => onDay(t) && t.status !== "done").reduce((s, t) => s + t.estHours, 0)
-  const absence = absenceOn(b, m.userId, day)
-  const cap = absence ? 0 : m.weeklyHours / 5
-  return { routines, dayTasks, used, cap, absence }
+  const openTasks = b.tasks.filter(t => onDay(t) && t.status !== "done")
+  const openRoutines = routines.filter(x => !x.o.done).length
+  const points = openRoutines * ROUTINE_WEIGHT + openTasks.reduce((s, t) => s + WEIGHT[t.urgency], 0)
+  return { routines, dayTasks, open: openTasks.length + openRoutines, points, absence: absenceOn(b, m.userId, day) }
 }
+
+export type Level = "out" | "ok" | "busy" | "heavy"
+export const LEVELS: Record<Level, { label: string; text: string; bar: string }> = {
+  out: { label: "Out", text: "text-muted-foreground", bar: "bg-muted-foreground/40" },
+  ok: { label: "OK", text: "text-emerald-600 dark:text-emerald-400", bar: "bg-emerald-500" },
+  busy: { label: "Busy", text: "text-amber-600 dark:text-amber-400", bar: "bg-amber-500" },
+  heavy: { label: "Heavy", text: "text-red-600 dark:text-red-400", bar: "bg-red-500" },
+}
+
+/**
+ * A carga de cada pessoa no período: tarefas e rotinas abertas, atrasadas, e o
+ * peso por dia em que ela está presente (quem tira dois dias de folga tem menos
+ * dias para o mesmo trabalho). O nível compara esse peso com a média da equipe;
+ * a barra, com o mais carregado.
+ */
+export function teamLoad(b: TeamBoard, now: string) {
+  const days = weekdays({ from: b.from, to: b.to })
+  const rows = b.members.map(m => {
+    const cells = days.map(d => dayCell(b, m, d, now))
+    const present = cells.filter(c => !c.absence).length
+    const points = cells.reduce((s, c) => s + c.points, 0)
+    return {
+      userId: m.userId,
+      tasks: cells.reduce((s, c) => s + c.dayTasks.filter(t => t.status !== "done").length, 0),
+      routines: cells.reduce((s, c) => s + c.routines.filter(x => !x.o.done).length, 0),
+      late: b.tasks.filter(t => t.assigneeId === m.userId && t.status !== "done" && (t.dueDate ?? "9999") < now).length,
+      present,
+      rate: present ? points / present : 0,
+    }
+  })
+  const here = rows.filter(r => r.present)
+  const avg = here.reduce((s, r) => s + r.rate, 0) / (here.length || 1)
+  const max = Math.max(...here.map(r => r.rate), 0)
+  return rows.map(r => ({
+    ...r,
+    width: max ? r.rate / max * 100 : 0,
+    level: (!r.present ? "out" : avg && r.rate > avg * HEAVY ? "heavy" : avg && r.rate > avg * BUSY ? "busy" : "ok") as Level,
+  }))
+}
+export type Load = ReturnType<typeof teamLoad>[number]
 
 /** Os dias úteis do período. */
 export function weekdays(p: Period): string[] {
@@ -212,7 +261,3 @@ export function companyField(b: TeamBoard, userId: string, chosen: string[]) {
 
 export const canEdit = (b: TeamBoard, t: TeamTask) => b.me.role !== "member" || t.assigneeId === b.me.userId
 
-export const occupancyTone = (pct: number) =>
-  pct > 100 ? "bg-red-500" : pct > 80 ? "bg-amber-500" : "bg-emerald-500"
-export const occupancyText = (pct: number) =>
-  pct > 100 ? "text-red-600 dark:text-red-400" : pct > 80 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
