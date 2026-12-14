@@ -299,6 +299,13 @@ func main() {
 	v1.Get("/pcg/public-forms/:id", pcgBidFormHandler.Public)
 	v1.Post("/pcg/public-forms/:id", pcgBidFormHandler.Submit)
 
+	// Aviso do BuilderLog quando muda o status de uma obra (F-44). Sem login:
+	// quem autentica é a assinatura HMAC com o segredo do webhook.
+	v1.Post("/webhooks/builderlog", handler.BuilderLogWebhook(os.Getenv("BUILDERLOG_WEBHOOK_SECRET"),
+		func(ctx context.Context, company, community, number, status string) error {
+			return jobs.ApplyBuilderLogStatus(ctx, db, company, community, number, status)
+		}))
+
 	api := v1.Group("", middleware.RequireAuthFull(authService))
 
 	// Clients & Job Sites catalog — registered BEFORE forecast /:id to avoid wildcard capture

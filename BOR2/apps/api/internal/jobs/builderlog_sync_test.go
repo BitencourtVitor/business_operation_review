@@ -18,3 +18,9 @@ func TestBuilderLogKey(t *testing.T) {
 		t.Error("different lots must not match")
 	}
 }
+
+func TestBuilderLogKeyHVACPrefix(t *testing.T) {
+	if builderLogKey("[HVAC] Broadleaf at Plymouth, MA", "33") != builderLogKey("Broadleaf at Plymouth, MA", "Lot 33") {
+		t.Error("[HVAC] prefix must not count")
+	}
+}
