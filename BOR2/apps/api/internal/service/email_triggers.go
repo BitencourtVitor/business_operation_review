@@ -20,6 +20,7 @@ const (
 	TriggerWorkersCompResult = "workers_comp_result"
 	TriggerQBTimeAbsence     = "qbtime_absence"
 	TriggerForecastPermit    = "forecast_permit"
+	TriggerProgressRelease   = "progress_release"
 )
 
 // ParamDef describes one editable parameter so the settings screen can render
@@ -143,6 +144,15 @@ var triggerDefinitions = []TriggerDefinition{
 				Min: intPtr(1), Max: intPtr(30),
 				Help: "Counted from the review date, so it follows the cycle instead of a fixed weekday."},
 		},
+	},
+	{
+		Key:         TriggerProgressRelease,
+		Label:       "Progress Release",
+		Icon:        "progress_release",
+		Module:      "Progress Release",
+		Description: "Lists the projects that need action: past their expected end and not marked closed (check QuickBooks), and closed with every sub paid but a release still to send. One e-mail with both lists.",
+		When:        "Daily, at the chosen hour, only when at least one project needs action.",
+		Schedulable: true,
 	},
 	{
 		Key:         TriggerQBTimeAbsence,

@@ -12,7 +12,7 @@ import { Toolbox,
   ArrowLeft, BarChart2, Banknote, Bell, Building2, CalendarCheck, CalendarClock, CalendarX, ChevronRight,
   ClipboardCheck, ClipboardList, CreditCard, FileCheck, FileText,
   Gauge, CodeXml, GripVertical, HandCoins, ImageIcon, Loader2, Lock, Network, Package, Settings,
-  ShieldCheck, SquareKanban, User, UserCheck, Users, Wrench,
+  ShieldCheck, SquareKanban, User, UserCheck, Users, Wrench, FileSignature,
 } from "lucide-react"
 
 // ─── Role hierarchy ────────────────────────────────────────────────────────────
@@ -51,6 +51,7 @@ const PERMISSION_GROUPS: PermGroup[] = [
       { key: "budget_control",    label: "Budget Control",             icon: HandCoins,    writeLabel: "Edit budget config" },
       { key: "building_schedule", label: "Building Schedule",          icon: Building2     },
       { key: "subcontractor_docs", label: "Subcontractor Docs",        icon: FileText      },
+      { key: "progress_release",  label: "Progress Release",           icon: FileSignature, writeLabel: "Set dates and releases" },
       {
         key: "pcg_bid_requests", label: "PCG Bids and Contracts", image: "/images/icon_pcg.png",
         writeLabel: "Edit projects & trades",

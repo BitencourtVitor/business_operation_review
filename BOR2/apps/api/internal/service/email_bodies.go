@@ -5,6 +5,8 @@ import (
 	"html"
 	"strings"
 	"time"
+
+	"github.com/bitencourtVitor/bor2-api/internal/domain"
 )
 
 // Every automatic e-mail is composed here, and nowhere else. The jobs call
@@ -368,6 +370,13 @@ func previewSample(key string, cfg *TriggerConfig) EmailBody {
 			{EmployeeName: "SAMPLE — Maria Lopes", TeamName: "Framing Crew B", DaysCount: 3, StartDate: "2026-10-09"},
 		})
 
+	case TriggerProgressRelease:
+		s := func(v string) *string { return &v }
+		return BuildProgressReleaseEmail(
+			[]domain.ReleaseProject{{Company: "pcg", Name: "SAMPLE: Fisher Lane, LLC:30 Sample Park Dr.", ExpectedEnd: s("2026-10-10"),
+				Subs: []domain.ReleaseSub{{VendorName: "Sample Construction Corp"}}}},
+			[]domain.ReleaseProject{{Company: "framing", Name: "SAMPLE: Toll Brothers:Lot 128", ClosedOn: s("2026-10-12"),
+				Subs: []domain.ReleaseSub{{VendorName: "Sample Carpentry Inc"}, {VendorName: "Sample Siding LLC"}}}})
 	case TriggerForecastPermit:
 		return BuildPermitPendingEmail(cfg.ParamInt("offset_days", 30), PermitPendingJob{
 			JobSite:   "SAMPLE: Willow Ridge at Sample, MA",
@@ -393,4 +402,54 @@ func ReferenceLabel(field string) string {
 	default:
 		return "Start date"
 	}
+}
+
+// ── Progress Release ──────────────────────────────────────────────────────────
+
+var releaseCompanyLabel = map[string]string{"framing": "Framing", "hvac": "HVAC", "pcg": "PCG"}
+
+// BuildProgressReleaseEmail: o que pede ação hoje. Conferir no QuickBooks se o
+// projeto fechou (passou da previsão) e mandar a release de quem já recebeu tudo.
+func BuildProgressReleaseEmail(check, send []domain.ReleaseProject) EmailBody {
+	var text, htmlOut strings.Builder
+	if len(check) > 0 {
+		rows := make([][]string, 0, len(check))
+		text.WriteString("Past the expected end, check in QuickBooks if they closed:\n")
+		for _, p := range check {
+			rows = append(rows, []string{releaseCompanyLabel[p.Company], p.Name, usDate(deref(p.ExpectedEnd))})
+			text.WriteString(fmt.Sprintf("- %s | %s | expected %s\n", releaseCompanyLabel[p.Company], p.Name, usDate(deref(p.ExpectedEnd))))
+		}
+		htmlOut.WriteString(`<h3 style="margin:16px 0 8px;font-size:15px">Check in QuickBooks</h3>`)
+		htmlOut.WriteString(`<p style="margin:0 0 8px">Past the expected end and not marked as closed.</p>`)
+		htmlOut.WriteString(emailTable([]string{"Company", "Project", "Expected end"}, rows))
+	}
+	if len(send) > 0 {
+		rows := make([][]string, 0, len(send))
+		text.WriteString("\nClosed and paid, send the progress release:\n")
+		for _, p := range send {
+			names := []string{}
+			for _, s := range p.Subs {
+				if s.SentOn == nil && s.Paid() {
+					names = append(names, s.VendorName)
+				}
+			}
+			rows = append(rows, []string{releaseCompanyLabel[p.Company], p.Name, strings.Join(names, ", ")})
+			text.WriteString(fmt.Sprintf("- %s | %s | %s\n", releaseCompanyLabel[p.Company], p.Name, strings.Join(names, ", ")))
+		}
+		htmlOut.WriteString(`<h3 style="margin:16px 0 8px;font-size:15px">Send the progress release</h3>`)
+		htmlOut.WriteString(`<p style="margin:0 0 8px">Closed, and QuickBooks shows these subs fully paid.</p>`)
+		htmlOut.WriteString(emailTable([]string{"Company", "Project", "Subs"}, rows))
+	}
+	return EmailBody{
+		Subject: fmt.Sprintf("Progress Release: %d to check, %d to send", len(check), len(send)),
+		Text:    text.String(),
+		HTML:    htmlOut.String(),
+	}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
