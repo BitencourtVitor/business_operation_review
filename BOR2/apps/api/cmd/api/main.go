@@ -159,6 +159,8 @@ func main() {
 	emailTriggerService := service.NewEmailTriggerService(db)
 	emailTriggersHandler := handler.NewEmailTriggersHandler(emailTriggerService, emailSender)
 	workersCompReviewService := service.NewWorkersCompReviewService(db, emailSender, emailTriggerService)
+	progressReleaseService := service.NewProgressReleaseService(repository.NewPostgresProgressReleaseRepository(db))
+	progressReleaseHandler := handler.NewProgressReleaseHandler(progressReleaseService, auditService)
 	subcontractorDocsHandler := handler.NewSubcontractorDocsHandler(db)
 	workersCompReviewHandler := handler.NewWorkersCompReviewHandler(workersCompReviewService)
 	qbtimeMappingHandler := handler.NewQBTimeMappingHandler(db)
@@ -695,6 +697,12 @@ func main() {
 	subDocs.Patch("/contractors/:id/archive", subcontractorDocsHandler.ArchiveContractor)
 	subDocs.Put("/records", subcontractorDocsHandler.SetRecord)
 
+	// Progress Release (SD-15): projetos com sub, do QuickBooks, e o andamento da release.
+	release := api.Group("/progress-release", middleware.RequirePermission(db, "progress_release", "read"))
+	release.Get("/", progressReleaseHandler.List)
+	release.Put("/:company/:customerId", middleware.RequirePermission(db, "progress_release", "write"), progressReleaseHandler.SaveProject)
+	release.Put("/:company/:customerId/subs/:vendorId", middleware.RequirePermission(db, "progress_release", "write"), progressReleaseHandler.SaveSub)
+
 	// Construction Buildings & Schedules
 	buildings := api.Group("/buildings")
 	buildings.Get("/event-types", buildingsHandler.ListEventTypes) // static — must be before /:id
@@ -784,7 +792,9 @@ func main() {
 	// Marca no Forecast os documentos que já subiram no BuilderLog (F-21/F-22).
 	builderLogSyncJob := jobs.NewBuilderLogSyncJob(db, os.Getenv("BUILDERLOG_API_TOKEN"))
 
-	scheduler := jobs.NewScheduler(alertsJob, permitAlertsJob, workersCompReviewJob, qbSyncJob, builderLogSyncJob)
+	progressReleaseJob := jobs.NewProgressReleaseJob(progressReleaseService, emailTriggerService, emailSender)
+
+	scheduler := jobs.NewScheduler(alertsJob, permitAlertsJob, workersCompReviewJob, qbSyncJob, builderLogSyncJob, progressReleaseJob)
 	go scheduler.Start(jobCtx)
 
 	// ── Graceful Shutdown ─────────────────────────────────────────────────────

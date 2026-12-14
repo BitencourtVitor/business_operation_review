@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { format, parseISO } from "date-fns"
 import {
   AlertCircle, CalendarIcon, CalendarX, Check, ChevronDown, Clock, Eye, FileText, History,
-  Loader2, Mail, Plus, Search, Send, ShieldAlert, ShieldCheck, Users, X,
+  Loader2, Mail, Plus, Search, Send, ShieldAlert, ShieldCheck, Users, X, FileSignature,
 } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -86,6 +86,7 @@ function TriggerIcon({ icon, className }: { icon: string; className?: string }) 
     : icon === "sub_docs_alert" ? ShieldAlert
     : icon === "absence" ? CalendarX
     : icon === "permit" ? ShieldCheck
+    : icon === "progress_release" ? FileSignature
     : Mail
   return <Glyph className={className} />
 }

@@ -32,6 +32,7 @@ const BOR_LANDING: { permKey: string; href: string }[] = [
   { permKey: "budget_control", href: "/bor/budget-control" },
   { permKey: "building_schedule", href: "/bor/building-schedule" },
   { permKey: "subcontractor_docs", href: "/bor/subcontractor-docs" },
+  { permKey: "progress_release", href: "/bor/progress-release" },
   { permKey: "pcg_bid_requests", href: "/bor/pcg-bid-requests" },
   { permKey: "data_control", href: "/bor/data-control" },
   { permKey: "wex_categorization", href: "/bor/wex-categorization" },

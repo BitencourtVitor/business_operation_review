@@ -49,6 +49,7 @@ import { Toolbox,
   UserCheck,
   Users,
   Wrench,
+  FileSignature,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -133,6 +134,7 @@ const activeGroup: NavGroup = {
     },
     { title: "Building Schedule", href: "/bor/building-schedule", icon: Building2, permKey: "building_schedule" },
     { title: "Subcontractor Docs", href: "/bor/subcontractor-docs", icon: FileText, permKey: "subcontractor_docs" },
+    { title: "Progress Release", href: "/bor/progress-release", icon: FileSignature, permKey: "progress_release" },
     {
       title: "PCG Bids and Contracts", href: "/bor/pcg-bid-requests",
       // The square mark, not the full lockup — the wordmark is unreadable at 16px.

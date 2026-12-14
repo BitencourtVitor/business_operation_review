@@ -29,7 +29,7 @@ import { Toolbox,
   CodeXml, Crown, KeyRound, Loader2,
   Network, Package, Pencil, Plus, Ruler, Search,
   Settings, ShieldAlert, ShieldCheck, SquareKanban, Trash2,
-  User, UserCheck, UserCog, UserPlus, Users, Wrench,
+  User, UserCheck, UserCog, UserPlus, Users, Wrench, FileSignature,
 } from "lucide-react"
 import type { UserWithPermissions, PermissionLevel } from "@/services/settings.service"
 
@@ -102,6 +102,7 @@ const PERMISSION_GROUPS: PermGroup[] = [
       { key: "ofi",        label: "Operational Index", icon: BarChart2 },
       { key: "accounting", label: "Accounting",        icon: Banknote  },
       { key: "team_planner", label: "Team Planner",    icon: SquareKanban },
+      { key: "progress_release", label: "Progress Release", icon: FileSignature },
     ],
   },
   {
