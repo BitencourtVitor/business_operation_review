@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { DateInput, Field, FieldInput, IconMultiSelect, IconSelect, NumberInput } from "@/components/common/form-fields"
 import { teamPlannerService, type Frequency, type RoutineInput, type TeamBoard, type TeamRoutine } from "@/services/team-planner.service"
-import { COMPANY_OPTIONS, defaultCompanies, FREQUENCIES, origin, mondayOf, parse, today, WEEKDAYS } from "../_lib/plan"
+import { COMPANY_OPTIONS, FREQUENCIES, origin, mondayOf, parse, today, WEEKDAYS } from "../_lib/plan"
 import { useTeamMutation } from "../_lib/use-team-mutation"
 import { Panel, Slide, useLinger } from "./panel"
 
@@ -103,7 +103,7 @@ function RoutineForm({ b, routine, onDone }: { b: TeamBoard; routine: TeamRoutin
     if (routine) return routine
     const userId = b.me.role === "manager" ? (b.members.find(m => m.role !== "manager")?.userId ?? b.me.userId) : b.me.userId
     return {
-      userId, title: "", companies: defaultCompanies(b, userId), frequency: "daily", weekday: 1, monthDay: 1,
+      userId, title: "", companies: [], frequency: "daily", weekday: 1, monthDay: 1,
       anchorDate: mondayOf(parse(today())), procedureUrl: "",
     }
   })
@@ -121,7 +121,7 @@ function RoutineForm({ b, routine, onDone }: { b: TeamBoard; routine: TeamRoutin
       <div className={`grid gap-3 ${manager ? "sm:grid-cols-[2fr_3fr]" : ""}`}>
         {manager && (
           <Field label="Who does it">
-            <IconSelect icon={User} value={f.userId} onChange={v => setF(p => ({ ...p, userId: v, companies: routine ? p.companies : defaultCompanies(b, v) }))}
+            <IconSelect icon={User} value={f.userId} onChange={v => set("userId", v)}
               options={b.members.filter(m => m.role !== "manager").map(m => ({ value: m.userId, label: m.name }))} empty="No one on the team yet. Add people in Preferences first." />
           </Field>
         )}
