@@ -26,8 +26,8 @@ export const describe = (r: TeamRoutine) => {
 // Rotinas: cada pessoa cadastra as suas uma vez, e elas aparecem sozinhas no
 // calendário. O gestor vê e ajusta as de todos. Mesmo formato das ausências:
 // o formulário abre pelo Add routine (ou pelo lápis) e some ao salvar.
-export function Routines({ b, open, setOpen }: { b: TeamBoard; open: boolean; setOpen: (v: boolean) => void }) {
-  const [editing, setEditing] = useState<TeamRoutine | "new" | null>(null)
+export function Routines({ b, open, setOpen, startNew = false }: { b: TeamBoard; open: boolean; setOpen: (v: boolean) => void; startNew?: boolean }) {
+  const [editing, setEditing] = useState<TeamRoutine | "new" | null>(startNew ? "new" : null)
   const lingering = useLinger(editing)
   const remove = useTeamMutation((id: string) => teamPlannerService.deleteRoutine(id))
   // Editar e apagar: o gestor, qualquer uma; os outros, só a que eles mesmos

@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
-  Award, Building2, CalendarMinus, Eye, CalendarPlus, Loader2, Plus, Save, Settings2, Trash2, User, X,
+  Award, Building2, CalendarMinus, Eye, CalendarPlus, Loader2, Plus, Repeat, Save, Settings2, Trash2, User, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -26,14 +26,14 @@ const ROLE: Record<TeamRole, { label: string; Icon: React.ElementType; tone: str
 // O gestor vê três blocos: horas por semana, ausências e rotinas. Quem não é
 // gestor vê só as rotinas, porque cadastra as próprias. Quem é da equipe e o
 // que pode ver é do Settings (permissão Team Planner).
-export function TeamDialog({ b, onClose }: { b: TeamBoard; onClose: () => void }) {
+export function TeamDialog({ b, newRoutine = false, onClose }: { b: TeamBoard; newRoutine?: boolean; onClose: () => void }) {
   const manager = b.me.role === "manager"
   const [open, setOpen] = useState({ people: manager, absences: false, routines: !manager })
   return (
     <Dialog open onOpenChange={o => !o && onClose()}>
       <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Settings2 className="h-4 w-4 text-muted-foreground" /> Team Planner Preferences</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">{manager ? <Settings2 className="h-4 w-4 text-muted-foreground" /> : <Repeat className="h-4 w-4 text-muted-foreground" />} {manager ? "Team Planner Preferences" : "My Routines"}</DialogTitle>
         </DialogHeader>
         <div className="-mx-1 grid min-h-0 flex-1 content-start gap-3 overflow-y-auto px-1">
           {manager && (
@@ -42,7 +42,7 @@ export function TeamDialog({ b, onClose }: { b: TeamBoard; onClose: () => void }
               <Absences b={b} open={open.absences} setOpen={v => setOpen(p => ({ ...p, absences: v }))} />
             </>
           )}
-          <Routines b={b} open={open.routines} setOpen={v => setOpen(p => ({ ...p, routines: v }))} />
+          <Routines b={b} open={open.routines} setOpen={v => setOpen(p => ({ ...p, routines: v }))} startNew={newRoutine} />
         </div>
       </DialogContent>
     </Dialog>

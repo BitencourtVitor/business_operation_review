@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
-  Building2, CalendarDays, ChevronsLeft, CircleCheck, CloudOff, Flag, Kanban, ListFilter, Lock, Plus, RotateCw, Settings2, User, Users, X,
+  Building2, CalendarDays, ChevronDown, ChevronsLeft, CircleCheck, ClipboardList, CloudOff, Flag, Kanban, ListFilter, Lock, Plus, Repeat, RotateCw, Settings2, User, Users, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
@@ -13,6 +13,7 @@ import { IconSelect } from "@/components/common/form-fields"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { teamPlannerService, type TaskStatus, type TeamBoard, type TeamTask, type Urgency } from "@/services/team-planner.service"
 import {
   canEdit, COMPANY_OPTIONS, contains, periodLabel, periodOf, shift, STATUSES, today, URGENCIES,
@@ -48,7 +49,7 @@ export default function TeamPlannerPage() {
   const [company, setCompany] = useState("")
   const [urgency, setUrgency] = useState<Urgency | "">("")
   const [open, setOpen] = useState<{ task: TeamTask | null; askBlock?: boolean } | null>(null)
-  const [dialog, setDialog] = useState<"team" | null>(null)
+  const [dialog, setDialog] = useState<"team" | "routine" | null>(null)
   const [occ, setOcc] = useState<{ routineId: string; date: string } | null>(null)
 
   // A pessoa vê na hora o que o gestor acabou de atribuir.
@@ -142,15 +143,30 @@ export default function TeamPlannerPage() {
           <Filters team={team} b={b} person={person} setPerson={setPerson} company={company} setCompany={setCompany}
             urgency={urgency} setUrgency={setUrgency} />
           </>}
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger render={<Button size="icon" variant="outline" aria-label="Team Planner preferences" onClick={() => setDialog("team")} />}>
-                <Settings2 className="h-4 w-4" />
-              </TooltipTrigger>
-              <TooltipContent side="bottom">Preferences</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          {!noTeam && <Button onClick={() => setOpen({ task: null })}><Plus className="h-4 w-4" /> New task</Button>}
+          {b.me.role === "manager" ? (
+            <>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger render={<Button size="icon" variant="outline" aria-label="Team Planner preferences" onClick={() => setDialog("team")} />}>
+                    <Settings2 className="h-4 w-4" />
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">Preferences</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+              {!noTeam && <Button onClick={() => setOpen({ task: null })}><Plus className="h-4 w-4" /> New task</Button>}
+            </>
+          ) : (
+            // Quem não é gestor só tem rotinas nas Preferences: o New já escolhe entre tarefa e rotina.
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button />}>
+                <Plus className="h-4 w-4" /> New <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-(--anchor-width) min-w-0">
+                <DropdownMenuItem onClick={() => setOpen({ task: null })}><ClipboardList className="h-4 w-4" /> Task</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setDialog("routine")}><Repeat className="h-4 w-4" /> Routine</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
 
         <div className="flex min-h-0 flex-1 gap-4 max-lg:flex-col max-lg:overflow-y-auto">
@@ -233,7 +249,7 @@ export default function TeamPlannerPage() {
 
       <Toaster position="bottom-right" />
       {open && <TaskDialog b={b} task={open.task} askBlock={open.askBlock} onClose={() => setOpen(null)} />}
-      {dialog === "team" && <TeamDialog b={b} onClose={() => setDialog(null)} />}
+      {dialog && <TeamDialog b={b} newRoutine={dialog === "routine"} onClose={() => setDialog(null)} />}
       {occ && <OccurrenceDialog b={b} routineId={occ.routineId} date={occ.date} onClose={() => setOcc(null)} />}
     </>
   )
