@@ -306,6 +306,10 @@ func main() {
 			return jobs.ApplyBuilderLogStatus(ctx, db, company, community, number, status)
 		}))
 
+	// Aviso do Premium Machines (MA-1): qualquer mudança lá antecipa o sync.
+	v1.Post("/webhooks/machines", handler.MachinesWebhook(os.Getenv("MACHINES_WEBHOOK_SECRET"),
+		func(ctx context.Context) error { return jobs.SyncMachines(ctx, db, os.Getenv("MACHINES_API_TOKEN")) }))
+
 	api := v1.Group("", middleware.RequireAuthFull(authService))
 
 	// Clients & Job Sites catalog — registered BEFORE forecast /:id to avoid wildcard capture
@@ -705,6 +709,8 @@ func main() {
 	subDocs.Put("/records", subcontractorDocsHandler.SetRecord)
 
 	// Progress Release (SD-15): projetos com sub, do QuickBooks, e o andamento da release.
+	api.Get("/machines/data", middleware.RequirePermission(db, "machines", "read"), handler.MachinesData(db))
+
 	release := api.Group("/progress-release", middleware.RequirePermission(db, "progress_release", "read"))
 	release.Get("/", progressReleaseHandler.List)
 	release.Put("/:company/:customerId", middleware.RequirePermission(db, "progress_release", "write"), progressReleaseHandler.SaveProject)
@@ -801,7 +807,9 @@ func main() {
 
 	progressReleaseJob := jobs.NewProgressReleaseJob(progressReleaseService, emailTriggerService, emailSender)
 
-	scheduler := jobs.NewScheduler(alertsJob, permitAlertsJob, workersCompReviewJob, qbSyncJob, builderLogSyncJob, progressReleaseJob)
+	machinesSyncJob := jobs.NewMachinesSyncJob(db, os.Getenv("MACHINES_API_TOKEN"))
+
+	scheduler := jobs.NewScheduler(alertsJob, permitAlertsJob, workersCompReviewJob, qbSyncJob, builderLogSyncJob, progressReleaseJob, machinesSyncJob)
 	go scheduler.Start(jobCtx)
 
 	// ── Graceful Shutdown ─────────────────────────────────────────────────────

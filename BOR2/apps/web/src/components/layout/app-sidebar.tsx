@@ -49,7 +49,7 @@ import { Toolbox,
   UserCheck,
   Users,
   Wrench,
-  FileSignature,
+  FileSignature, Tractor,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -111,6 +111,7 @@ const activeGroup: NavGroup = {
       ],
     },
     { title: "Inventory Control",  href: "/bor/inventory",         icon: Package,      permKey: "inventory"          },
+    { title: "Machine Management", href: "/bor/machines",          icon: Tractor,      permKey: "machines"           },
     { title: "Permit Control",     href: "/bor/permits",           icon: FileCheck,    permKey: "permits", editPermKey: "permits" },
     { title: "Service Requests", href: "/bor/service-requests", icon: Wrench, permKey: "service_requests", editPermKey: "service_requests" },
     {

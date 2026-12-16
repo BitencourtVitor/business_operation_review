@@ -29,7 +29,7 @@ import { Toolbox,
   CodeXml, Crown, KeyRound, Loader2,
   Network, Package, Pencil, Plus, Ruler, Search,
   Settings, ShieldAlert, ShieldCheck, SquareKanban, Trash2,
-  User, UserCheck, UserCog, UserPlus, Users, Wrench, FileSignature,
+  User, UserCheck, UserCog, UserPlus, Users, Wrench, FileSignature, Tractor,
 } from "lucide-react"
 import type { UserWithPermissions, PermissionLevel } from "@/services/settings.service"
 
@@ -91,6 +91,7 @@ const PERMISSION_GROUPS: PermGroup[] = [
       { key: "workforce",         label: "Workforce Productivity",    icon: Users          },
       { key: "subcontractors",    label: "Subcontractor Performance", icon: ClipboardCheck },
       { key: "inventory",         label: "Inventory Control",         icon: Package        },
+      { key: "machines",          label: "Machine Management",        icon: Tractor        },
     ],
   },
   {

@@ -25,6 +25,7 @@ const BOR_LANDING: { permKey: string; href: string }[] = [
   { permKey: "hvac_maintenance", href: "/bor/hvac-maintenance" },
   { permKey: "workforce", href: "/bor/workforce-productivity" },
   { permKey: "inventory", href: "/bor/inventory" },
+  { permKey: "machines", href: "/bor/machines" },
   { permKey: "permits", href: "/bor/permits" },
   { permKey: "service_requests", href: "/bor/service-requests" },
   { permKey: "accounting", href: "/bor/accounting" },
