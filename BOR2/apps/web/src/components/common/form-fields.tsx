@@ -123,10 +123,14 @@ export function IconMultiSelect({ icon: Icon, value, onChange, options, placehol
   icon: React.ElementType; value: string[]; onChange: (v: string[]) => void
   options: { value: string; label: string }[]; placeholder?: string; className?: string; disabled?: boolean; empty?: string
 }) {
-  const labels = options.filter(o => value.includes(o.value)).map(o => o.label).join(", ")
-  const shown = value.length > 1 ? `${value.length} selected` : labels
+  // Valor que não está mais na lista (empresa renomeada, por exemplo) não conta
+  // nem fica marcado: sem isso o gatilho dizia "5 selected" com 3 marcadas.
+  const picked = options.filter(o => value.includes(o.value))
+  const known = picked.map(o => o.value)
+  const labels = picked.map(o => o.label).join(", ")
+  const shown = picked.length > 1 ? `${picked.length} selected` : labels
   return (
-    <Select multiple value={value} onValueChange={v => onChange(v as string[])} disabled={disabled}>
+    <Select multiple value={known} onValueChange={v => onChange(v as string[])} disabled={disabled}>
       <SelectTrigger className={`w-full ${className ?? ""}`}>
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
           <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />

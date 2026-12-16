@@ -9,7 +9,7 @@ import { CommentPanel } from "@/components/common/comment-thread"
 import { DateInput, Field, FieldInput, IconMultiSelect, IconSelect } from "@/components/common/form-fields"
 import { HoldButton } from "@/components/common/hold-button"
 import { teamPlannerService, type TaskInput, type TaskStatus, type TeamBoard, type TeamTask, type Urgency } from "@/services/team-planner.service"
-import { canEdit, companyField, fmtShort, LEVELS, STATUS_OPTIONS, teamLoad, today, URGENCIES } from "../_lib/plan"
+import { canEdit, COMPANY_OPTIONS, defaultCompanies, fmtShort, LEVELS, STATUS_OPTIONS, teamLoad, today, URGENCIES } from "../_lib/plan"
 import { useTeamMutation } from "../_lib/use-team-mutation"
 
 const stamp = (s: string | null) => s ? new Date(s).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null
@@ -21,12 +21,14 @@ export function TaskDialog({ b, task, askBlock = false, onClose }: {
 }) {
   const [f, setF] = useState<TaskInput>(() => task
     ? { ...task, status: askBlock ? "blocked" : task.status }
-    : { title: "", notes: "", assigneeId: b.me.role === "manager" ? b.members[0]?.userId ?? "" : b.me.userId, companies: [], urgency: "medium", dueDate: null, status: "todo", blockedReason: "" })
+    : (() => {
+        const assigneeId = b.me.role === "manager" ? b.members[0]?.userId ?? "" : b.me.userId
+        return { title: "", notes: "", assigneeId, companies: defaultCompanies(b, assigneeId), urgency: "medium", dueDate: null, status: "todo", blockedReason: "" }
+      })())
   const set = <K extends keyof TaskInput>(k: K, v: TaskInput[K]) => setF(p => ({ ...p, [k]: v }))
   const editable = !task || canEdit(b, task)
   const canDelete = task && (b.me.role === "manager" || (task.createdBy === b.me.userId && task.assigneeId === b.me.userId))
-  const co = companyField(b, f.assigneeId, f.companies)
-  const save = useTeamMutation(() => teamPlannerService.saveTask(task?.id ?? null, { ...f, companies: co.value }), onClose)
+  const save = useTeamMutation(() => teamPlannerService.saveTask(task?.id ?? null, f), onClose)
   const remove = useTeamMutation(() => teamPlannerService.deleteTask(task!.id), onClose)
   const needsReason = f.status === "blocked" && !f.blockedReason.trim()
 
@@ -50,12 +52,12 @@ export function TaskDialog({ b, task, askBlock = false, onClose }: {
           <div className={`grid gap-3 ${b.me.role !== "member" ? "sm:grid-cols-2" : ""}`}>
             {b.me.role !== "member" && (
               <Field label="Assigned to">
-                <IconSelect icon={User} value={f.assigneeId} onChange={v => set("assigneeId", v)}
+                <IconSelect icon={User} value={f.assigneeId} onChange={v => setF(p => ({ ...p, assigneeId: v, companies: task ? p.companies : defaultCompanies(b, v) }))}
                   options={b.members.map(m => ({ value: m.userId, label: m.name }))} empty="No one on the team yet. Add people in Preferences first." />
               </Field>
             )}
             <Field label="Company">
-              <IconMultiSelect icon={Building2} value={co.value} onChange={v => set("companies", v)} options={co.options} disabled={co.locked} />
+              <IconMultiSelect icon={Building2} value={f.companies} onChange={v => set("companies", v)} options={COMPANY_OPTIONS} />
             </Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">

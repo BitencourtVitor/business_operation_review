@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import type { AbsenceKind, Frequency, RoutineOccurrence, TaskStatus, TeamBoard, TeamMember, TeamRoutine, TeamTask, Urgency } from "@/services/team-planner.service"
 
 // Nome inteiro, sem abreviar. "Premium Group" é a demanda do grupo, que não é de uma empresa só.
-export const COMPANIES = ["Premium Group", "Premium Framing", "Premium Contractors", "Premium HVAC", "Fisher/Pleasant"]
+export const COMPANIES = ["Premium Group", "Premium Framing", "Premium Contractors Group", "Premium HVAC", "Fisher Lane"]
 export const COMPANY_OPTIONS = COMPANIES.map(c => ({ value: c, label: c }))
 
 export const STATUSES: { key: TaskStatus; label: string; Icon: React.ElementType; tone: string }[] = [
@@ -247,17 +247,12 @@ export function origin(b: TeamBoard, t: { createdBy: string; createdByName: stri
 }
 
 /**
- * As empresas que a pessoa atende (definidas pelo gestor nas Preferences): só
- * elas aparecem no campo Company das rotinas e tarefas dela. Uma só: o campo vem
- * travado nela. Nenhuma definida: todas, para não travar quem ainda não foi configurado.
+ * Empresas que vêm marcadas numa tarefa ou rotina nova: as da pessoa, definidas
+ * pelo gestor nas Preferences. É só o ponto de partida; qualquer empresa pode ser
+ * escolhida, e o que a pessoa escolher fica (16/12).
  */
-export function companyField(b: TeamBoard, userId: string, chosen: string[]) {
-  const mine = b.members.find(m => m.userId === userId)?.companies ?? []
-  const options = mine.length ? COMPANY_OPTIONS.filter(o => mine.includes(o.value)) : COMPANY_OPTIONS
-  const locked = options.length === 1
-  const value = locked ? [options[0].value] : chosen.filter(c => options.some(o => o.value === c))
-  return { options, locked, value }
-}
+export const defaultCompanies = (b: TeamBoard, userId: string) =>
+  b.members.find(m => m.userId === userId)?.companies ?? []
 
 export const canEdit = (b: TeamBoard, t: TeamTask) => b.me.role !== "member" || t.assigneeId === b.me.userId
 
