@@ -18,7 +18,7 @@ export function Slide({ open, children }: { open: boolean; children: React.React
   return (
     <div inert={!open} onTransitionEnd={e => { if (e.target === e.currentTarget && open) setSettled(true) }}
       className={`${SLIDE} starting:grid-rows-[0fr] starting:opacity-0 ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
-      <div className={`min-h-0 ${open && settled ? "" : "overflow-hidden"}`}>{children}</div>
+      <div className={`min-h-0 min-w-0 ${open && settled ? "" : "overflow-hidden"}`}>{children}</div>
     </div>
   )
 }

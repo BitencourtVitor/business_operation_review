@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { DateInput, Field, FieldInput, IconMultiSelect, IconSelect, NumberInput } from "@/components/common/form-fields"
 import { teamPlannerService, type Frequency, type RoutineInput, type TeamBoard, type TeamRoutine } from "@/services/team-planner.service"
-import { companyField, FREQUENCIES, origin, mondayOf, parse, today, WEEKDAYS } from "../_lib/plan"
+import { COMPANY_OPTIONS, defaultCompanies, FREQUENCIES, origin, mondayOf, parse, today, WEEKDAYS } from "../_lib/plan"
 import { useTeamMutation } from "../_lib/use-team-mutation"
 import { Panel, Slide, useLinger } from "./panel"
 
@@ -55,7 +55,7 @@ export function Routines({ b, open, setOpen }: { b: TeamBoard; open: boolean; se
             <div className="flex items-center gap-3 rounded-md border bg-background px-3 py-2">
               <Repeat className="h-4 w-4 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{r.title}</p>
+                <p className="break-words text-sm font-medium">{r.title}</p>
                 <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
                   {team && <><span className="font-medium text-foreground/80">{name(r.userId)}</span><Sep /></>}
                   {describe(r)}
@@ -99,13 +99,16 @@ export function Routines({ b, open, setOpen }: { b: TeamBoard; open: boolean; se
 }
 
 function RoutineForm({ b, routine, onDone }: { b: TeamBoard; routine: TeamRoutine | null; onDone: () => void }) {
-  const [f, setF] = useState<RoutineInput>(() => routine ?? {
-    userId: b.me.role === "manager" ? (b.members.find(m => m.role !== "manager")?.userId ?? b.me.userId) : b.me.userId, title: "", companies: [], frequency: "daily", weekday: 1, monthDay: 1,
-    anchorDate: mondayOf(parse(today())), procedureUrl: "",
+  const [f, setF] = useState<RoutineInput>(() => {
+    if (routine) return routine
+    const userId = b.me.role === "manager" ? (b.members.find(m => m.role !== "manager")?.userId ?? b.me.userId) : b.me.userId
+    return {
+      userId, title: "", companies: defaultCompanies(b, userId), frequency: "daily", weekday: 1, monthDay: 1,
+      anchorDate: mondayOf(parse(today())), procedureUrl: "",
+    }
   })
   const set = <K extends keyof RoutineInput>(k: K, v: RoutineInput[K]) => setF(p => ({ ...p, [k]: v }))
-  const co = companyField(b, f.userId, f.companies)
-  const save = useTeamMutation(() => teamPlannerService.saveRoutine(routine?.id ?? null, { ...f, companies: co.value }), onDone)
+  const save = useTeamMutation(() => teamPlannerService.saveRoutine(routine?.id ?? null, f), onDone)
   const needsDay = f.frequency === "weekly" || f.frequency === "biweekly"
   const manager = b.me.role === "manager"
 
@@ -118,12 +121,12 @@ function RoutineForm({ b, routine, onDone }: { b: TeamBoard; routine: TeamRoutin
       <div className={`grid gap-3 ${manager ? "sm:grid-cols-[2fr_3fr]" : ""}`}>
         {manager && (
           <Field label="Who does it">
-            <IconSelect icon={User} value={f.userId} onChange={v => set("userId", v)}
+            <IconSelect icon={User} value={f.userId} onChange={v => setF(p => ({ ...p, userId: v, companies: routine ? p.companies : defaultCompanies(b, v) }))}
               options={b.members.filter(m => m.role !== "manager").map(m => ({ value: m.userId, label: m.name }))} empty="No one on the team yet. Add people in Preferences first." />
           </Field>
         )}
         <Field label="Company">
-          <IconMultiSelect icon={Building2} value={co.value} onChange={v => set("companies", v)} options={co.options} disabled={co.locked} />
+          <IconMultiSelect icon={Building2} value={f.companies} onChange={v => set("companies", v)} options={COMPANY_OPTIONS} />
         </Field>
       </div>
       {/* O link tem largura fixa (cabe no que mostra); a frequência fica com o resto. */}
