@@ -246,13 +246,5 @@ export function origin(b: TeamBoard, t: { createdBy: string; createdByName: stri
   return `Assigned by ${first(name)}`
 }
 
-/**
- * Empresas que vêm marcadas numa tarefa ou rotina nova: as da pessoa, definidas
- * pelo gestor nas Preferences. É só o ponto de partida; qualquer empresa pode ser
- * escolhida, e o que a pessoa escolher fica (16/12).
- */
-export const defaultCompanies = (b: TeamBoard, userId: string) =>
-  b.members.find(m => m.userId === userId)?.companies ?? []
-
 export const canEdit = (b: TeamBoard, t: TeamTask) => b.me.role !== "member" || t.assigneeId === b.me.userId
 

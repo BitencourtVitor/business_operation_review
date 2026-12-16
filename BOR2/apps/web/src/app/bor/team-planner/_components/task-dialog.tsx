@@ -9,7 +9,7 @@ import { CommentPanel } from "@/components/common/comment-thread"
 import { DateInput, Field, FieldInput, IconMultiSelect, IconSelect } from "@/components/common/form-fields"
 import { HoldButton } from "@/components/common/hold-button"
 import { teamPlannerService, type TaskInput, type TaskStatus, type TeamBoard, type TeamTask, type Urgency } from "@/services/team-planner.service"
-import { canEdit, COMPANY_OPTIONS, defaultCompanies, fmtShort, LEVELS, STATUS_OPTIONS, teamLoad, today, URGENCIES } from "../_lib/plan"
+import { canEdit, COMPANY_OPTIONS, fmtShort, LEVELS, STATUS_OPTIONS, teamLoad, today, URGENCIES } from "../_lib/plan"
 import { useTeamMutation } from "../_lib/use-team-mutation"
 
 const stamp = (s: string | null) => s ? new Date(s).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null
@@ -23,7 +23,7 @@ export function TaskDialog({ b, task, askBlock = false, onClose }: {
     ? { ...task, status: askBlock ? "blocked" : task.status }
     : (() => {
         const assigneeId = b.me.role === "manager" ? b.members[0]?.userId ?? "" : b.me.userId
-        return { title: "", notes: "", assigneeId, companies: defaultCompanies(b, assigneeId), urgency: "medium", dueDate: null, status: "todo", blockedReason: "" }
+        return { title: "", notes: "", assigneeId, companies: [], urgency: "medium", dueDate: null, status: "todo", blockedReason: "" }
       })())
   const set = <K extends keyof TaskInput>(k: K, v: TaskInput[K]) => setF(p => ({ ...p, [k]: v }))
   const editable = !task || canEdit(b, task)
@@ -52,7 +52,7 @@ export function TaskDialog({ b, task, askBlock = false, onClose }: {
           <div className={`grid gap-3 ${b.me.role !== "member" ? "sm:grid-cols-2" : ""}`}>
             {b.me.role !== "member" && (
               <Field label="Assigned to">
-                <IconSelect icon={User} value={f.assigneeId} onChange={v => setF(p => ({ ...p, assigneeId: v, companies: task ? p.companies : defaultCompanies(b, v) }))}
+                <IconSelect icon={User} value={f.assigneeId} onChange={v => set("assigneeId", v)}
                   options={b.members.map(m => ({ value: m.userId, label: m.name }))} empty="No one on the team yet. Add people in Preferences first." />
               </Field>
             )}
