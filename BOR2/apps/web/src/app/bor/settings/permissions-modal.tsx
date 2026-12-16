@@ -12,7 +12,7 @@ import { Toolbox,
   ArrowLeft, BarChart2, Banknote, Bell, Building2, CalendarCheck, CalendarClock, CalendarX, ChevronRight,
   ClipboardCheck, ClipboardList, CreditCard, FileCheck, FileText,
   Gauge, CodeXml, GripVertical, HandCoins, ImageIcon, Loader2, Lock, Network, Package, Settings,
-  ShieldCheck, SquareKanban, User, UserCheck, Users, Wrench, FileSignature,
+  ShieldCheck, SquareKanban, User, UserCheck, Users, Wrench, FileSignature, Tractor,
 } from "lucide-react"
 
 // ─── Role hierarchy ────────────────────────────────────────────────────────────
@@ -39,6 +39,7 @@ const PERMISSION_GROUPS: PermGroup[] = [
       { key: "monthly_execution", label: "Monthly Execution",          icon: CalendarCheck },
       { key: "workforce",         label: "Workforce Productivity",     icon: Users         },
       { key: "inventory",         label: "Inventory Control",          icon: Package       },
+      { key: "machines",          label: "Machine Management",         icon: Tractor       },
       { key: "permits",           label: "Permit Control",             icon: FileCheck     },
       // O Forecast é só da Framing; a HVAC tem o Schedule and Material (HS-21).
       // As chaves não mudam, para ninguém perder o acesso que já tinha.

@@ -11,6 +11,14 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
+// validSignature confere o HMAC-SHA256 do corpo bruto (sha256=<hex>), o
+// formato do BuilderLog e do Premium Machines.
+func validSignature(body []byte, header, secret string) bool {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write(body)
+	return hmac.Equal([]byte("sha256="+hex.EncodeToString(mac.Sum(nil))), []byte(header))
+}
+
 // BuilderLogWebhook recebe os avisos do BuilderLog (F-44). Só o evento
 // project.status_changed mexe em alguma coisa; ping e evento desconhecido
 // respondem 204. Entrega repetida não precisa de controle: o status só avança,
@@ -20,10 +28,7 @@ func BuilderLogWebhook(secret string, apply func(ctx context.Context, company, c
 		if secret == "" {
 			return fiber.NewError(fiber.StatusServiceUnavailable, "webhook not configured")
 		}
-		mac := hmac.New(sha256.New, []byte(secret))
-		mac.Write(c.Body())
-		want := "sha256=" + hex.EncodeToString(mac.Sum(nil))
-		if !hmac.Equal([]byte(want), []byte(c.Get("X-BuilderLog-Signature"))) {
+		if !validSignature(c.Body(), c.Get("X-BuilderLog-Signature"), secret) {
 			return fiber.NewError(fiber.StatusUnauthorized, "invalid signature")
 		}
 		var ev struct {
