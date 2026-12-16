@@ -46,7 +46,7 @@ export function MachinesMap({ pins, selected, hovered, onSelect, onHover, childr
       map.current = new mapboxgl.Map({
         container: box.current,
         style: STYLE[resolvedTheme === "dark" ? "dark" : "light"],
-        center: [-71.2, 42.2], zoom: 8, attributionControl: false,
+        center: [-71.2, 42.2], zoom: 8, attributionControl: false, projection: "mercator",
       })
     })
     return () => { gone = true; map.current?.remove(); map.current = null }
@@ -105,7 +105,12 @@ export function MachinesMap({ pins, selected, hovered, onSelect, onHover, childr
   const fit = (animate: boolean) => import("mapbox-gl").then(({ default: mapboxgl }) => {
     if (!map.current || !pins.length) return
     const b = new mapboxgl.LngLatBounds()
-    pins.forEach(p => b.extend([p.site.longitude, p.site.latitude]))
+    // Obra com endereço geocodificado errado no Machines (ex.: do outro lado do mundo)
+    // não entra no enquadramento: conta só o que está perto da mediana das obras.
+    const mid = (v: number[]) => v.sort((x, y) => x - y)[Math.floor(v.length / 2)]
+    const lng = mid(pins.map(p => p.site.longitude)), lat = mid(pins.map(p => p.site.latitude))
+    pins.filter(p => Math.abs(p.site.longitude - lng) < 3 && Math.abs(p.site.latitude - lat) < 3)
+      .forEach(p => b.extend([p.site.longitude, p.site.latitude]))
     // Folga maior à direita: é onde fica a lista de obras.
     map.current.fitBounds(b, { padding: { top: 110, bottom: 70, left: 60, right: 340 }, duration: animate ? 600 : 0 })
   })
