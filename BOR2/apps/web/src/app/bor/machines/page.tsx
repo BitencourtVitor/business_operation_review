@@ -58,7 +58,7 @@ export default function MachinesPage() {
   // A cor da obra é o pior estado de hoje: passou do planejado, em uso, chega em breve, vazia.
   // Com uma métrica escolhida, o pino conta só as máquinas daquele estado, e a
   // obra sem nenhuma some (a sede fica sempre).
-  const allPins = useMemo<SitePin[]>(() => (data?.sites ?? []).map(s => {
+  const allPins = useMemo<SitePin[]>(() => (data?.sites ?? []).filter(s => s.active).map(s => {
     const now = (data?.periods ?? []).filter(p => p.siteId === s.id && p.kind !== "transit" && p.start <= today && !p.actualEnd)
     const soon = (data?.periods ?? []).some(p => p.siteId === s.id && p.status === "scheduled" && p.start <= iso(new Date(Date.now() + 14 * 864e5)))
     const hex = now.some(p => p.status === "exceeded") ? "#ef4444" : now.length ? STATUS.allocated.hex : soon ? STATUS.scheduled.hex : STATUS.available.hex
