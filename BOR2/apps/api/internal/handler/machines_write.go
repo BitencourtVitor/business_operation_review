@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/bitencourtVitor/bor2-api/internal/domain"
+	"github.com/bitencourtVitor/bor2-api/internal/repository"
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -52,6 +54,21 @@ func machinesBody(c *fiber.Ctx) (string, []string, map[string]any, error) {
 	return t, cols, vals, nil
 }
 
+// machinesEventState confere o evento contra o estado atual da máquina, calculado pelo motor (MA-11).
+func machinesEventState(c *fiber.Ctx, db *pgxpool.Pool, vals map[string]any) error {
+	src, err := repository.NewPostgresMachinesRepository(db).LoadSource(c.UserContext())
+	if err != nil {
+		return err
+	}
+	str := func(k string) string { s, _ := vals[k].(string); return s }
+	ev := domain.ProposedMachineEvent{ID: c.Params("id"), EventType: str("event_type"), MachineID: str("machine_id"),
+		SiteID: str("site_id"), HasEndDate: str("end_date") != ""}
+	if err := domain.ValidateMachineEventState(src, ev, time.Now()); err != nil {
+		return fiber.NewError(fiber.StatusUnprocessableEntity, err.Error())
+	}
+	return nil
+}
+
 // machinesAuthor devolve o usuário do Machines que corresponde ao usuário do BOR (pelo e-mail), criando-o se
 // ainda não existir: os eventos guardam o autor em created_by, que aponta para machines.users.
 func machinesAuthor(c *fiber.Ctx, tx pgx.Tx) (string, error) {
@@ -72,6 +89,11 @@ func MachinesCreate(db *pgxpool.Pool) fiber.Handler {
 		t, cols, vals, err := machinesBody(c)
 		if err != nil {
 			return err
+		}
+		if t == "allocation_events" {
+			if err := machinesEventState(c, db, vals); err != nil {
+				return err
+			}
 		}
 		var out []byte
 		err = pgx.BeginFunc(c.UserContext(), db, func(tx pgx.Tx) error {
@@ -105,6 +127,11 @@ func MachinesUpdate(db *pgxpool.Pool) fiber.Handler {
 		t, cols, vals, err := machinesBody(c)
 		if err != nil {
 			return err
+		}
+		if t == "allocation_events" {
+			if err := machinesEventState(c, db, vals); err != nil {
+				return err
+			}
 		}
 		usados := machinesKeys(cols, vals)
 		if len(usados) == 0 {
