@@ -14,6 +14,9 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ARG NEXT_PUBLIC_API_URL=http://localhost:8080
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+# Chave publica do Mapbox (mapa do Machine Management): NEXT_PUBLIC entra no bundle no build.
+ARG NEXT_PUBLIC_MAPBOX_TOKEN=""
+ENV NEXT_PUBLIC_MAPBOX_TOKEN=$NEXT_PUBLIC_MAPBOX_TOKEN
 # O commit do build fica gravado no bundle: e com ele que a aba aberta descobre,
 # contra /api/version, que ja saiu deploy novo.
 ARG RAILWAY_GIT_COMMIT_SHA=""
