@@ -22,7 +22,7 @@ var machineEventRequired = map[string][]string{
 	"transport_arrival":  {"machine_id", "site_id"},
 	"downtime_start":     {"machine_id", "downtime_reason"},
 	"downtime_end":       {"machine_id"},
-	"extension_attach":   {"machine_id", "extension_id", "site_id"},
+	"extension_attach":   {"machine_id", "site_id"}, // a extensão é a própria máquina do evento
 }
 
 // ValidateMachineEvent confere um evento antes de gravar: tipo conhecido, data e os campos do tipo.

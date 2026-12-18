@@ -19,6 +19,8 @@ var machinesWritable = map[string][]string{
 	"machines": {"unit_number", "machine_type_id", "ownership_type", "supplier_id", "billing_type", "daily_rate", "weekly_rate",
 		"monthly_rate", "notas", "ativo"},
 	"machine_types": {"nome", "is_attachment"},
+	// Destinatários dos e-mails automáticos (MA-14); lista = qual aviso a pessoa recebe.
+	"email_recipients": {"email", "nome", "lista", "active"},
 	"allocation_events": {"event_type", "machine_id", "site_id", "extension_id", "event_date", "end_date", "downtime_reason",
 		"downtime_description", "notas", "supplier_id", "construction_type", "lot_building_number", "machine_type_id",
 		"requested_by_name", "requested_at", "validated_by_name", "validated_at", "gera_backcharge", "backcharge_suppliers",
@@ -110,9 +112,14 @@ func MachinesUpdate(db *pgxpool.Pool) fiber.Handler {
 		}
 		raw, _ := json.Marshal(vals)
 		lista := strings.Join(usados, ", ")
+		// email_recipients não tem updated_at; as outras tabelas marcam a hora da alteração.
+		set, sel := lista+", updated_at", lista+", now()"
+		if t == "email_recipients" {
+			set, sel = lista, lista
+		}
 		var out []byte
-		err = db.QueryRow(c.UserContext(), `UPDATE machines."`+t+`" SET (`+lista+`, updated_at) =
-			(SELECT `+lista+`, now() FROM jsonb_populate_record(null::machines."`+t+`", $1::jsonb))
+		err = db.QueryRow(c.UserContext(), `UPDATE machines."`+t+`" SET (`+set+`) =
+			(SELECT `+sel+` FROM jsonb_populate_record(null::machines."`+t+`", $1::jsonb))
 			WHERE id::text = $2 RETURNING row_to_json(machines."`+t+`".*)`, string(raw), c.Params("id")).Scan(&out)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return fiber.NewError(fiber.StatusNotFound, "not found")
@@ -129,7 +136,7 @@ func MachinesUpdate(db *pgxpool.Pool) fiber.Handler {
 func MachinesDelete(db *pgxpool.Pool) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		t := c.Params("table")
-		if t != "allocation_events" && t != "machines" {
+		if t != "allocation_events" && t != "machines" && t != "email_recipients" {
 			return fiber.NewError(fiber.StatusMethodNotAllowed, "archive instead of deleting")
 		}
 		tag, err := db.Exec(c.UserContext(), `DELETE FROM machines."`+t+`" WHERE id::text = $1`, c.Params("id"))
