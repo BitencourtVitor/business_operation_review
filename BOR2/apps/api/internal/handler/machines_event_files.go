@@ -1,10 +1,15 @@
 package handler
 
 import (
+	"bytes"
 	"encoding/xml"
+	"io"
 	"net/http"
+	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -70,5 +75,92 @@ func MachinesEventFiles() fiber.Handler {
 			files = append(files, file{Name: name, Path: id + "/" + strings.TrimPrefix(o.Key, prefix), Size: o.Size})
 		}
 		return c.JSON(fiber.Map{"data": files})
+	}
+}
+
+// machinesR2 faz uma chamada assinada ao R2 numa chave de machines/storage/Allocation Documents/.
+func machinesR2(c *fiber.Ctx, method, rel string, body []byte, contentType string) (int, error) {
+	endpoint := strings.TrimRight(os.Getenv("R2_ENDPOINT"), "/")
+	bucket := os.Getenv("R2_BUCKET_NAME")
+	if endpoint == "" || bucket == "" {
+		return 0, fiber.NewError(fiber.StatusServiceUnavailable, "file storage not configured")
+	}
+	key := s3Escape("machines/storage/Allocation Documents/" + rel)
+	req, err := http.NewRequestWithContext(c.UserContext(), method, endpoint+"/"+bucket+"/"+key, bytes.NewReader(body))
+	if err != nil {
+		return 0, err
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	req.ContentLength = int64(len(body))
+	signR2(req, os.Getenv("R2_ACCESS_KEY_ID"), os.Getenv("R2_SECRET_ACCESS_KEY"), time.Now().UTC())
+	resp, err := (&http.Client{Timeout: 60 * time.Second}).Do(req)
+	if err != nil {
+		return 0, err
+	}
+	resp.Body.Close()
+	return resp.StatusCode, nil
+}
+
+// MachinesEventFileUpload guarda um arquivo do evento no mesmo lugar e formato do Machines:
+// "<event_id>/<timestamp>_<nome>" para documentos e "subcontractor-receipts/<event_id>/..." para recibos.
+// Devolve o caminho dentro do bucket, que a rota de arquivos serve.
+func MachinesEventFileUpload() fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		id := c.Params("id")
+		if !machinesEventID.MatchString(id) {
+			return fiber.NewError(fiber.StatusBadRequest, "invalid event id")
+		}
+		fh, err := c.FormFile("file")
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, "file is required")
+		}
+		f, err := fh.Open()
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		data, err := io.ReadAll(f)
+		if err != nil {
+			return err
+		}
+		name := strings.Map(func(r rune) rune {
+			if r == '/' || r == '\\' || r < 32 {
+				return '_'
+			}
+			return r
+		}, filepath.Base(fh.Filename))
+		rel := id + "/" + strconv.FormatInt(time.Now().UnixMilli(), 10) + "_" + name
+		if c.Query("kind") == "receipt" {
+			rel = "subcontractor-receipts/" + rel
+		}
+		status, err := machinesR2(c, http.MethodPut, rel, data, fh.Header.Get("Content-Type"))
+		if err != nil {
+			return err
+		}
+		if status != http.StatusOK {
+			return fiber.NewError(fiber.StatusBadGateway, "file storage returned "+strconv.Itoa(status))
+		}
+		return c.Status(fiber.StatusCreated).JSON(fiber.Map{"data": fiber.Map{"name": name, "path": rel, "size": len(data)}})
+	}
+}
+
+// MachinesEventFileDelete apaga um documento da pasta do evento.
+func MachinesEventFileDelete() fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		id := c.Params("id")
+		name, err := url.PathUnescape(c.Params("name"))
+		if err != nil || !machinesEventID.MatchString(id) || name == "" || strings.ContainsAny(name, "/\\") || strings.Contains(name, "..") {
+			return fiber.NewError(fiber.StatusBadRequest, "invalid file")
+		}
+		status, err := machinesR2(c, http.MethodDelete, id+"/"+name, nil, "")
+		if err != nil {
+			return err
+		}
+		if status != http.StatusNoContent && status != http.StatusOK {
+			return fiber.NewError(fiber.StatusBadGateway, "file storage returned "+strconv.Itoa(status))
+		}
+		return c.SendStatus(fiber.StatusNoContent)
 	}
 }
