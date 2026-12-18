@@ -3,27 +3,24 @@ package handler
 import (
 	"context"
 
+	"github.com/bitencourtVitor/bor2-api/internal/repository"
+	"github.com/bitencourtVitor/bor2-api/internal/service"
 	"github.com/bitencourtVitor/bor2-api/pkg/logger"
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// MachinesData devolve a cópia do Premium Machines (MA-1) num objeto só, no envelope { data } das outras rotas: a
-// página monta mapa, calendário e lista com ele.
+// MachinesData devolve obras, máquinas e períodos do Machine Management num objeto só, no envelope { data }
+// das outras rotas: a página monta mapa, calendário e lista com ele. O BOR calcula tudo a partir do schema
+// machines (MA-12/MA-13), no mesmo formato da API pública do Premium Machines.
 func MachinesData(db *pgxpool.Pool) fiber.Handler {
+	svc := service.NewMachinesDataService(repository.NewPostgresMachinesRepository(db))
 	return func(c *fiber.Ctx) error {
-		var body []byte
-		err := db.QueryRow(c.UserContext(), `
-			SELECT json_build_object('data', json_build_object(
-				'sites',       COALESCE((SELECT json_agg(data) FROM machines_copy WHERE resource = 'sites'), '[]'),
-				'machines',    COALESCE((SELECT json_agg(data) FROM machines_copy WHERE resource = 'machines'), '[]'),
-				'allocations', COALESCE((SELECT json_agg(data) FROM machines_copy WHERE resource = 'allocations'), '[]'),
-				'syncedAt',    (SELECT max(synced_at) FROM machines_copy)))`).Scan(&body)
+		data, err := svc.Snapshot(c.UserContext())
 		if err != nil {
 			return err
 		}
-		c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
-		return c.Send(body)
+		return c.JSON(fiber.Map{"data": data})
 	}
 }
 
