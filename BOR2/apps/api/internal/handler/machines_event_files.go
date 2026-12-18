@@ -132,8 +132,11 @@ func MachinesEventFileUpload() fiber.Handler {
 			return r
 		}, filepath.Base(fh.Filename))
 		rel := id + "/" + strconv.FormatInt(time.Now().UnixMilli(), 10) + "_" + name
-		if c.Query("kind") == "receipt" {
+		switch c.Query("kind") {
+		case "receipt":
 			rel = "subcontractor-receipts/" + rel
+		case "confirmation":
+			rel = "event-confirmations/" + rel
 		}
 		status, err := machinesR2(c, http.MethodPut, rel, data, fh.Header.Get("Content-Type"))
 		if err != nil {
