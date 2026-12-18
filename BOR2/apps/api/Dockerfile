@@ -9,6 +9,8 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
+# Teste falhando derruba o deploy: a versão anterior continua no ar (regra do Vitor; o Go não roda local).
+RUN go vet ./... && CGO_ENABLED=0 go test ./...
 
 # The three binaries are built in one invocation so the packages they share are
 # compiled once instead of three times.

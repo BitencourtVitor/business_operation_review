@@ -47,6 +47,13 @@ func (m *mockUserRepo) Update(ctx context.Context, u *domain.User) error {
 	return nil
 }
 
+func (m *mockUserRepo) UpdatePassword(ctx context.Context, userID string, hash string, provisional bool) error {
+	if u, ok := m.users[userID]; ok {
+		u.PasswordHash = hash
+	}
+	return nil
+}
+
 type mockSessionRepo struct {
 	sessions map[string]*domain.Session
 }
