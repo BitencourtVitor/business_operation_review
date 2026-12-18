@@ -95,7 +95,8 @@ def sincroniza(SCHEMA, t):
     novas = d.fetchone()[0]
     d.execute(f'select count(*) from "{tmp}" n join {SCHEMA}."{t}" o on o.id = n.id where {linha("o")} is distinct from {linha("n")}')
     alteradas = d.fetchone()[0]
-    d.execute(f'select count(*) from {SCHEMA}."{t}" o where not exists (select 1 from "{tmp}" n where n.id = o.id)')
+    so_do_machines = f' and exists (select 1 from machines_legado."{t}" l where l.id = o.id)' if SCHEMA == "machines" else ""
+    d.execute(f'select count(*) from {SCHEMA}."{t}" o where not exists (select 1 from "{tmp}" n where n.id = o.id){so_do_machines}')
     apagadas = d.fetchone()[0]
     sets = ", ".join(f'"{n}" = excluded."{n}"' for n in nomes if n != "id")
     d.execute(f'insert into {SCHEMA}."{t}" ({lista}) select {lista} from "{tmp}" '
@@ -110,8 +111,21 @@ for t in TODAS:
     sincroniza("machines_legado", t)
 for t in OFICIAIS:
     sincroniza("machines", t)
+# Nas tabelas oficiais só sai o que veio do Machines (está na cópia de backup) e sumiu de lá: o que o BOR
+# criou nunca esteve no backup e fica (MA-18). As remoções do backup rodam depois, então ele ainda tem a linha.
 for schema, t, tmp in reversed(apagar):
-    d.execute(f'delete from {schema}."{t}" o where not exists (select 1 from "{tmp}" n where n.id = o.id)')
+    so_do_machines = f' and exists (select 1 from machines_legado."{t}" l where l.id = o.id)' if schema == "machines" else ""
+    d.execute(f'delete from {schema}."{t}" o where not exists (select 1 from "{tmp}" n where n.id = o.id){so_do_machines}')
+# Logs do Machines na auditoria do BOR (MA-16): mesma data, hora, autor e ação, com antes e depois no payload.
+# O id do log é o mesmo do Machines, então rodar de novo não duplica.
+d.execute("""
+    insert into audit_logs (id, user_id, user_name, action, resource, resource_id, payload, source, created_at)
+    select l.id, coalesce(l.usuario_id::text, ''), coalesce(u.nome, ''), l.acao, 'machines.' || l.entidade,
+           coalesce(l.entidade_id::text, ''), jsonb_build_object('antes', l.dados_antes, 'depois', l.dados_depois),
+           'machines_import', l.created_at
+    from machines.audit_logs l left join machines.users u on u.id = l.usuario_id
+    on conflict (id) do nothing""")
+print(f"auditoria do BOR: {d.rowcount} logs do Machines importados nesta rodada")
 if SIMULAR:
     dst.rollback()
     print("SIMULAÇÃO: nada foi gravado.", total)
