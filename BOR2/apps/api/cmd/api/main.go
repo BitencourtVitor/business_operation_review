@@ -713,6 +713,8 @@ func main() {
 	api.Get("/machines/table/:table", middleware.RequirePermission(db, "machines", "read"), handler.MachinesTable(db))
 	api.Get("/machines/type-image/:id", middleware.RequirePermission(db, "machines", "read"), handler.MachineTypeImage())
 	api.Get("/machines/reports/:name", middleware.RequirePermission(db, "machines", "read"), handler.MachinesReport(db))
+	api.Get("/machines/files/:bucket/*", middleware.RequirePermission(db, "machines", "read"), handler.MachinesFile())
+	api.Get("/machines/event-files/:id", middleware.RequirePermission(db, "machines", "read"), handler.MachinesEventFiles())
 	api.Post("/machines/rows/:table", middleware.RequirePermission(db, "machines", "write"), handler.MachinesCreate(db))
 	api.Put("/machines/rows/:table/:id", middleware.RequirePermission(db, "machines", "write"), handler.MachinesUpdate(db))
 	api.Delete("/machines/rows/:table/:id", middleware.RequirePermission(db, "machines", "write"), handler.MachinesDelete(db))
