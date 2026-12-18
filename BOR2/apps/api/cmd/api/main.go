@@ -711,6 +711,7 @@ func main() {
 	// Progress Release (SD-15): projetos com sub, do QuickBooks, e o andamento da release.
 	api.Get("/machines/data", middleware.RequirePermission(db, "machines", "read"), handler.MachinesData(db))
 	api.Get("/machines/table/:table", middleware.RequirePermission(db, "machines", "read"), handler.MachinesTable(db))
+	api.Get("/machines/type-image/:id", middleware.RequirePermission(db, "machines", "read"), handler.MachineTypeImage())
 	api.Post("/machines/rows/:table", middleware.RequirePermission(db, "machines", "write"), handler.MachinesCreate(db))
 	api.Put("/machines/rows/:table/:id", middleware.RequirePermission(db, "machines", "write"), handler.MachinesUpdate(db))
 	api.Delete("/machines/rows/:table/:id", middleware.RequirePermission(db, "machines", "write"), handler.MachinesDelete(db))
