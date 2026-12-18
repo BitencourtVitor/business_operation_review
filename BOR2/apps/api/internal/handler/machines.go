@@ -45,3 +45,30 @@ func MachinesWebhook(secret string, sync func(ctx context.Context) error) fiber.
 		return c.SendStatus(fiber.StatusNoContent)
 	}
 }
+
+// machinesTables: tabelas do schema machines (migration 000208) que a página pode ler, linha a linha como no
+// Premium Machines. users só tem nome e papel (sem credencial).
+var machinesTables = map[string]bool{
+	"sites": true, "machines": true, "machine_types": true, "allocation_events": true,
+	"allocation_event_confirmations": true, "audit_logs": true, "email_recipients": true, "users": true,
+	"suppliers": true, "supplier_machine_type_rates": true,
+}
+
+// MachinesTable devolve as linhas de uma tabela do schema machines, no envelope { data }.
+// ponytail: a tabela inteira de uma vez; paginação quando audit_logs ou allocation_events pesarem.
+func MachinesTable(db *pgxpool.Pool) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		t := c.Params("table")
+		if !machinesTables[t] {
+			return fiber.NewError(fiber.StatusNotFound, "unknown table")
+		}
+		var body []byte
+		// t vem da lista acima, nunca do usuário cru: pode entrar no SQL.
+		err := db.QueryRow(c.UserContext(), `SELECT json_build_object('data', COALESCE(json_agg(x), '[]')) FROM machines."`+t+`" x`).Scan(&body)
+		if err != nil {
+			return err
+		}
+		c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
+		return c.Send(body)
+	}
+}
