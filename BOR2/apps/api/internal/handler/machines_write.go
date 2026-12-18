@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -8,6 +9,8 @@ import (
 
 	"github.com/bitencourtVitor/bor2-api/internal/domain"
 	"github.com/bitencourtVitor/bor2-api/internal/repository"
+	"github.com/bitencourtVitor/bor2-api/internal/service"
+	"github.com/bitencourtVitor/bor2-api/pkg/logger"
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -116,9 +119,30 @@ func MachinesCreate(db *pgxpool.Pool) fiber.Handler {
 		if err != nil {
 			return machinesDBError(err)
 		}
+		if t == "allocation_events" {
+			machinesNotifyEvent(db, out)
+		}
 		c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
 		return c.Status(fiber.StatusCreated).Send(append(append([]byte(`{"data":`), out...), '}'))
 	}
+}
+
+// machinesNotifyEvent manda o e-mail do evento criado sem segurar a resposta (MA-14). Como no Machines, só a
+// criação avisa; edição não reenvia.
+func machinesNotifyEvent(db *pgxpool.Pool, row []byte) {
+	var ev struct {
+		ID string `json:"id"`
+	}
+	if json.Unmarshal(row, &ev) != nil || ev.ID == "" {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if err := service.NotifyMachineEvent(ctx, db, service.NewGmailAPISenderFromEnv(), ev.ID); err != nil {
+			logger.Error("machines event email", "event", ev.ID, "error", err)
+		}
+	}()
 }
 
 // MachinesUpdate altera só os campos enviados e devolve a linha gravada.
