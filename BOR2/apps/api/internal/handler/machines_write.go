@@ -26,6 +26,8 @@ var machinesWritable = map[string][]string{
 	"machine_types": {"nome", "is_attachment"},
 	// Destinatários dos e-mails automáticos (MA-14); lista = qual aviso a pessoa recebe.
 	"email_recipients": {"email", "nome", "lista", "active"},
+	// Confirmação de evento com documento (F-62); quem confirma e quando vêm do servidor.
+	"allocation_event_confirmations": {"event_id", "attachment_url", "attachment_name"},
 	"allocation_events": {"event_type", "machine_id", "site_id", "extension_id", "event_date", "end_date", "downtime_reason",
 		"downtime_description", "notas", "supplier_id", "construction_type", "lot_building_number", "machine_type_id",
 		"requested_by_name", "requested_at", "validated_by_name", "validated_at", "gera_backcharge", "backcharge_suppliers",
@@ -109,6 +111,14 @@ func MachinesCreate(db *pgxpool.Pool) fiber.Handler {
 				vals["status"] = "approved" // no Machines só abastecimento passava por aprovação
 				cols = append(append([]string{}, cols...), "created_by", "status")
 			}
+			if t == "allocation_event_confirmations" {
+				autor, err := machinesAuthor(c, tx)
+				if err != nil {
+					return err
+				}
+				vals["confirmed_by"], vals["confirmed_at"] = autor, time.Now().UTC().Format(time.RFC3339)
+				cols = append(append([]string{}, cols...), "confirmed_by", "confirmed_at")
+			}
 			usados := machinesKeys(cols, vals)
 			raw, _ := json.Marshal(vals)
 			lista := strings.Join(usados, ", ")
@@ -183,11 +193,12 @@ func MachinesUpdate(db *pgxpool.Pool) fiber.Handler {
 	}
 }
 
-// MachinesDelete apaga a linha (eventos e máquinas); sites são arquivados pelo update (ativo = false).
+// MachinesDelete apaga a linha (eventos, máquinas e tipos); sites são arquivados pelo update (ativo = false).
+// Tipo em uso não sai: a chave estrangeira de machines.machine_type_id barra e volta 422.
 func MachinesDelete(db *pgxpool.Pool) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		t := c.Params("table")
-		if t != "allocation_events" && t != "machines" && t != "email_recipients" {
+		if t != "allocation_events" && t != "machines" && t != "machine_types" && t != "email_recipients" {
 			return fiber.NewError(fiber.StatusMethodNotAllowed, "archive instead of deleting")
 		}
 		tag, err := db.Exec(c.UserContext(), `DELETE FROM machines."`+t+`" WHERE id::text = $1`, c.Params("id"))
