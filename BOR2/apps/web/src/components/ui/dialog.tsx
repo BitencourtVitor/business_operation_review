@@ -28,7 +28,10 @@ function DialogOverlay({
   ...props
 }: DialogPrimitive.Backdrop.Props) {
   return (
+    // forceRender: o Base UI não desenha o fundo de um diálogo aberto dentro de outro; sem ele o de baixo
+    // fica nítido e não se sabe qual está ativo (MA-28).
     <DialogPrimitive.Backdrop
+      forceRender
       data-slot="dialog-overlay"
       className={cn(
         "fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",

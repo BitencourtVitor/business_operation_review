@@ -4,12 +4,16 @@
   py -I scripts/machine-type-images.py --upload   gera e sobe para o R2 em machines/types/<type_id>.png
 
 O mapa tipo -> foto do catálogo da ETS fica em machine-type-images.json, ao lado. Tipo fora do mapa
-não tem imagem. Rodar de novo sobrescreve tudo (PNG local e objeto no R2).
+não tem imagem. Rodar de novo sobrescreve tudo (PNG local e objeto no R2). Foto com
+"origem": "machines-bucket" é o ícone antigo do Premium Machines, lido do R2 em
+machines/storage/Machine Types/<img> (copiado pelo machines-storage-to-r2.py).
 
 Fundo: a cor da borda da foto. Sai tudo que é parecido com o fundo e está ligado à borda (inclui
 sombra e reflexo claros) e os bolsões fechados da cor do fundo (vão entre braços de tesoura, miolo de
 treliça). A transparência cresce com a distância da cor ao fundo, com a cor do fundo descontada para
 não deixar halo. Produto claro que encosta no fundo (gerador branco) leva "fundo": "duro" no mapa.
+Tela de arame com fundo levemente sombreado atrás (man basket) leva "fundo": "grade": os bolsões
+fechados saem mesmo sem pixel de fundo puro.
 """
 import json, os, sys
 import numpy as np
@@ -34,7 +38,7 @@ def grow(seed, allowed):
         reach = n
 
 
-def cut(path, duro=False):
+def cut(path, duro=False, grade=False):
     im = Image.open(path).convert("RGB")
     im.thumbnail((MAX * 2, MAX * 2))
     px = np.asarray(im).astype(np.float32)
@@ -51,7 +55,10 @@ def cut(path, duro=False):
         out &= d < T2
     else:
         out = grow(edge, d < T2)
-    out |= grow(d < 4, d < (8 if duro else T1))  # bolsões fechados da cor do fundo
+    if grade:
+        out |= grow(d < T1, d < T2)
+    else:
+        out |= grow(d < 4, d < (8 if duro else T1))  # bolsões fechados da cor do fundo
 
     a = np.where(out, np.clip((d - T1) / (T2 - T1), 0, 1), 1.0)
     safe = np.maximum(a, 1e-3)[..., None]
@@ -65,15 +72,30 @@ def cut(path, duro=False):
     return img
 
 
-def upload(files):
+def r2():
     import boto3
     env = dict(l.split("=", 1) for l in open(os.path.join(HERE, "..", ".env"), encoding="utf-8").read().splitlines()
                if "=" in l and not l.lstrip().startswith("#"))
     g = lambda k: env[k].strip().strip('"')
     s3 = boto3.client("s3", endpoint_url=g("R2_ENDPOINT"), region_name="auto",
                       aws_access_key_id=g("R2_ACCESS_KEY_ID"), aws_secret_access_key=g("R2_SECRET_ACCESS_KEY"))
+    return s3, g("R2_BUCKET_NAME")
+
+
+def source(m):
+    if m.get("origem") != "machines-bucket":
+        return os.path.join(SRC, m["img"])
+    f = os.path.join(OUT, "src-" + m["img"])
+    if not os.path.exists(f):
+        s3, bucket = r2()
+        s3.download_file(bucket, f"machines/storage/Machine Types/{m['img']}", f)
+    return f
+
+
+def upload(files):
+    s3, bucket = r2()
     for tid, f in files:
-        s3.upload_file(f, g("R2_BUCKET_NAME"), f"machines/types/{tid}.png",
+        s3.upload_file(f, bucket, f"machines/types/{tid}.png",
                        ExtraArgs={"ContentType": "image/png", "CacheControl": "public, max-age=86400"})
         print("r2", tid)
 
@@ -84,7 +106,7 @@ def main():
     cache, files = {}, []
     for tid, m in mapa.items():
         if m["img"] not in cache:
-            cache[m["img"]] = cut(os.path.join(SRC, m["img"]), m.get("fundo") == "duro")
+            cache[m["img"]] = cut(source(m), m.get("fundo") == "duro", m.get("fundo") == "grade")
         f = os.path.join(OUT, f"{tid}.png")
         cache[m["img"]].save(f, optimize=True)
         files.append((tid, f))

@@ -85,9 +85,38 @@ const toPeriod = ({ siteId, status, days, cost, ...p }: ApiPeriod): AllocationPe
   cost: cost?.total ?? 0,
 })
 
+// Linhas das tabelas oficiais do Machine Management (schema machines no banco do BOR), iguais às do Premium Machines.
+export type MachineEvent = {
+  id: string; event_type: string; machine_id: string | null; site_id: string | null; extension_id: string | null
+  event_date: string; end_date: string | null; status: string; downtime_reason: string | null; downtime_description: string | null
+  notas: string | null; created_by: string | null; requested_by_name: string | null; validated_by_name: string | null; created_at: string
+  construction_type?: string | null; lot_building_number?: string | null; gera_backcharge?: boolean
+}
+export type MachineUser = { id: string; nome: string; role: string }
+export type MachineRow = {
+  id: string; unit_number: string; machine_type_id: string; ownership_type: string; supplier_id: string | null; billing_type: string | null
+  daily_rate: number | null; weekly_rate: number | null; monthly_rate: number | null; notas: string | null; ativo: boolean
+}
+export type MachineTypeRow = { id: string; nome: string; is_attachment: boolean }
+export type SiteRow = {
+  id: string; title: string; address: string; latitude: number; longitude: number; city: string | null; state: string | null
+  ativo: boolean; notas: string | null; is_headquarters: boolean; forecast_job_site: string | null
+}
+export type EmailRecipient = { id: string; email: string; nome: string | null; lista: string; active: boolean }
+export type SupplierRow = { id: string; nome: string }
+
 export const machinesService = {
+  table: <T,>(name: string) => api.get<T[]>(`/api/v1/machines/table/${name}`, useAuthStore.getState().token ?? ""),
+  // Grava (cria ou altera, conforme o id) e apaga linhas das tabelas do Machine Management.
+  save: <T,>(name: string, row: Record<string, unknown>, id?: string) => id
+    ? api.put<T>(`/api/v1/machines/rows/${name}/${id}`, row, useAuthStore.getState().token ?? "")
+    : api.post<T>(`/api/v1/machines/rows/${name}`, row, useAuthStore.getState().token ?? ""),
+  remove: (name: string, id: string) => api.delete<void>(`/api/v1/machines/rows/${name}/${id}`, useAuthStore.getState().token ?? ""),
   load: async (): Promise<MachinesData> => {
     const d = await api.get<{ sites: MachineSite[]; machines: Machine[]; allocations: ApiPeriod[] }>("/api/v1/machines/data", useAuthStore.getState().token ?? "")
-    return { sites: d.sites, machines: d.machines, periods: d.allocations.map(toPeriod) }
+    // ponytail: no Machines a sede (Premium Group Inc.) está cadastrada sem is_headquarters, e a sincronização
+    // desfaria a correção no banco. Corrigir o dado em machines.sites depois do desligamento e apagar esta linha.
+    const sites = d.sites.map(s => ({ ...s, isHeadquarters: s.isHeadquarters || s.title === "Premium Group Inc." }))
+    return { sites, machines: d.machines, periods: d.allocations.map(toPeriod) }
   },
 }

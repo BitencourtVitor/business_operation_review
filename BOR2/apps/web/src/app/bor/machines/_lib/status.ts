@@ -11,6 +11,13 @@ export const STATUS: Record<MachineStatus, { label: string; dot: string; hex: st
   scheduled: { label: "Scheduled", dot: "bg-blue-500", hex: "#3b82f6" },
 }
 
+/** Estado mostrado de uma máquina: a alugada que ficou livre já voltou ao fornecedor ("Devolvida" no Machines). */
+export function statusOf(m: { currentStatus: MachineStatus; ownershipType: string }) {
+  return m.currentStatus === "available" && m.ownershipType === "rented"
+    ? { label: "Returned", dot: "bg-zinc-300 dark:bg-zinc-600", hex: "#d4d4d8" }
+    : STATUS[m.currentStatus]
+}
+
 /** Cor da barra no calendário: o tipo do período e, na obra, se passou do planejado. */
 export function periodTone(p: AllocationPeriod) {
   if (p.kind === "maintenance") return { label: "Maintenance", cls: "bg-orange-500/80" }
@@ -38,5 +45,5 @@ export const CALENDAR_LEGEND = [
 ]
 
 export const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
-export const short = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+export const short = (s: string) => new Date(`${s.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })
 export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
