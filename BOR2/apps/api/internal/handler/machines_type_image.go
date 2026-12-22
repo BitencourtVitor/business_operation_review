@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"bytes"
+	"io"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -45,9 +47,67 @@ func MachineTypeImage() fiber.Handler {
 			}
 			return fiber.NewError(fiber.StatusBadGateway, "image storage returned "+resp.Status)
 		}
-		c.Set(fiber.HeaderContentType, "image/png")
+		ct := resp.Header.Get(fiber.HeaderContentType)
+		if !strings.HasPrefix(ct, "image/") {
+			ct = "image/png"
+		}
+		c.Set(fiber.HeaderContentType, ct)
 		c.Set(fiber.HeaderCacheControl, "private, max-age=86400")
 		return c.SendStream(resp.Body, int(resp.ContentLength)) // fasthttp fecha o Body ao terminar
+	}
+}
+
+// MachineTypeImageUpload troca a foto de um tipo de máquina (MA-33). Grava na mesma chave que o GET lê;
+// o nome continua .png, e o Content-Type gravado diz o formato real.
+func MachineTypeImageUpload() fiber.Handler {
+	endpoint := strings.TrimRight(os.Getenv("R2_ENDPOINT"), "/")
+	bucket, keyID, secret := os.Getenv("R2_BUCKET_NAME"), os.Getenv("R2_ACCESS_KEY_ID"), os.Getenv("R2_SECRET_ACCESS_KEY")
+	client := &http.Client{Timeout: 60 * time.Second}
+	return func(c *fiber.Ctx) error {
+		id, err := uuid.Parse(c.Params("id"))
+		if err != nil {
+			return fiber.NewError(fiber.StatusNotFound, "unknown machine type")
+		}
+		if endpoint == "" || bucket == "" {
+			return fiber.NewError(fiber.StatusServiceUnavailable, "image storage not configured")
+		}
+		fh, err := c.FormFile("file")
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, "file is required")
+		}
+		ct := fh.Header.Get(fiber.HeaderContentType)
+		if !strings.HasPrefix(ct, "image/") {
+			return fiber.NewError(fiber.StatusBadRequest, "file must be an image")
+		}
+		if fh.Size > 5<<20 {
+			return fiber.NewError(fiber.StatusRequestEntityTooLarge, "image must be up to 5 MB")
+		}
+		f, err := fh.Open()
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		data, err := io.ReadAll(f)
+		if err != nil {
+			return err
+		}
+		req, err := http.NewRequestWithContext(c.UserContext(), http.MethodPut,
+			endpoint+"/"+bucket+"/machines/types/"+id.String()+".png", bytes.NewReader(data))
+		if err != nil {
+			return err
+		}
+		req.Header.Set(fiber.HeaderContentType, ct)
+		req.ContentLength = int64(len(data))
+		signR2(req, keyID, secret, time.Now().UTC())
+		resp, err := client.Do(req)
+		if err != nil {
+			return err
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return fiber.NewError(fiber.StatusBadGateway, "image storage returned "+resp.Status)
+		}
+		return c.SendStatus(fiber.StatusNoContent)
 	}
 }
 
