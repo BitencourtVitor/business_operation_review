@@ -128,3 +128,6 @@ BOR2/docs/manuais/*.toc
 
 # Cópia das tabelas atlas_* antes de apagá-las (29/10/2026): fica só nesta máquina
 backup-atlas/
+
+# Video de fim de ano (material de midia, nunca versionado)
+video-2026/

@@ -1,11 +1,12 @@
 "use client"
 
-import { Building2, CalendarCheck, CalendarClock, CalendarX, ChevronLeft, ChevronRight, Truck, Wrench } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import type { AllocationPeriod, Machine, MachineSite } from "@/services/machines.service"
+import { useQuery } from "@tanstack/react-query"
+import { Building2, CalendarCheck, CalendarClock, CalendarX, Truck, Wrench } from "lucide-react"
+import { machinesService, type AllocationPeriod, type Machine, type MachineSite } from "@/services/machines.service"
 import { CALENDAR_LEGEND, dayTone, iso, money, periodTone, short } from "../_lib/status"
+import { EventCard, type EventDetail } from "./event-card"
+import { LegendItem, MonthCalendar } from "./month-calendar"
 
-const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const KIND_ICON = { allocation: Building2, maintenance: Wrench, transit: Truck }
 
 /** O período que cobre o dia: o aberto vale até hoje, o agendado até o fim planejado. */
@@ -22,50 +23,50 @@ export function MachineCalendar({ machine, periods, sites, month, setMonth, day,
 }) {
   const today = iso(new Date())
   const mine = periods.filter(p => p.machineId === machine.id)
-  const y = month.getFullYear(), m = month.getMonth()
-  const blank = new Date(y, m, 1).getDay()
-  const days = new Date(y, m + 1, 0).getDate()
   const picked = day ? periodOn(day, mine, today) : undefined
+  // Eventos da máquina (ou da extensão) por dia, para o dia clicado listar o que aconteceu nele (F-40).
+  const events = useQuery({ queryKey: ["machines", "allocation_events"], queryFn: () => machinesService.table<EventDetail>("allocation_events") })
+  const onDay = new Map<string, EventDetail[]>()
+  for (const e of events.data ?? []) {
+    if (e.machine_id !== machine.id && e.extension_id !== machine.id) continue
+    const d = e.event_date.slice(0, 10)
+    onDay.set(d, [...(onDay.get(d) ?? []), e])
+  }
+  const dayEvents = day ? onDay.get(day) ?? [] : []
+  // Só os meses em que a máquina teve alguma coisa: da primeira alocação (ou evento) até o fim da última.
+  const marks = [...mine.flatMap(p => [p.start, p.actualEnd ?? p.plannedEnd ?? p.start]), ...onDay.keys(), today]
+  const min = marks.reduce((a, b) => (b < a ? b : a), today)
+  const max = marks.reduce((a, b) => (b > a ? b : a), today)
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-      <div className="flex items-center gap-2">
-        <Button size="icon" variant="outline" aria-label="Previous month" onClick={() => setMonth(new Date(y, m - 1, 1))}><ChevronLeft className="h-4 w-4" /></Button>
-        <span className="flex-1 text-center text-sm font-semibold">{month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</span>
-        <Button size="icon" variant="outline" aria-label="Next month" onClick={() => setMonth(new Date(y, m + 1, 1))}><ChevronRight className="h-4 w-4" /></Button>
-      </div>
-
-      <div className="grid grid-cols-7 gap-1.5">
-        {WEEK.map(w => <div key={w} className="pb-1 text-center text-[11px] font-medium text-muted-foreground">{w}</div>)}
-        {Array.from({ length: blank }, (_, i) => <div key={`b${i}`} />)}
-        {Array.from({ length: days }, (_, i) => {
-          const d = iso(new Date(y, m, i + 1, 12))
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
+      <MonthCalendar month={month} setMonth={setMonth} min={min} max={max}
+        day={(d, n) => {
           const p = periodOn(d, mine, today)
           const tone = p ? dayTone(p, d) : null
           const on = d === day
           return (
             <button key={d} type="button" onClick={() => setDay(on ? null : d)} aria-pressed={on}
-              className={`flex aspect-[5/3] min-h-9 flex-col items-start justify-between rounded-md border p-1.5 text-left text-xs tabular-nums transition-colors
+              className={`flex h-full min-h-11 flex-col items-start justify-between rounded-md border p-1.5 text-left text-xs tabular-nums transition-colors
                 ${tone ? `${tone.cls} border-transparent font-semibold text-white` : "bg-muted/30 text-muted-foreground hover:bg-muted"}
                 ${on ? "ring-2 ring-foreground ring-offset-1 ring-offset-card" : ""} ${d === today ? "outline-2 outline-amber-400" : ""}`}>
-              {i + 1}
-              {p && p.start === d && <CalendarCheck className="h-3 w-3 opacity-80" />}
-              {p && p.plannedEnd === d && p.kind === "allocation" && <CalendarX className="h-3 w-3 opacity-80" />}
+              <span className="flex w-full items-center justify-between">{n}{onDay.has(d) && <span className={`h-1.5 w-1.5 rounded-full ${tone ? "bg-white" : "bg-foreground/60"}`} aria-label="Has events" />}</span>
+              <span className="flex gap-1">
+                {p && p.start === d && <CalendarCheck className="h-3 w-3 opacity-80" />}
+                {p && p.plannedEnd === d && p.kind === "allocation" && <CalendarX className="h-3 w-3 opacity-80" />}
+              </span>
             </button>
           )
-        })}
-      </div>
-
-      <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground">
-        {CALENDAR_LEGEND.map(l => <span key={l.label} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-sm ${l.cls}`} />{l.label}</span>)}
-        <span className="flex items-center gap-1.5"><CalendarCheck className="h-3 w-3" /> Start</span>
-        <span className="flex items-center gap-1.5"><CalendarX className="h-3 w-3" /> Planned end</span>
-      </div>
-
-      {day && (
+        }}
+        legend={<>
+          {CALENDAR_LEGEND.map(l => <LegendItem key={l.label} label={l.label} mark={<span className={`h-2.5 w-2.5 rounded-sm ${l.cls}`} />} />)}
+          <LegendItem label="Start" mark={<CalendarCheck className="h-3 w-3" />} />
+          <LegendItem label="Planned end" mark={<CalendarX className="h-3 w-3" />} />
+        </>}
+        footer={day && (
         <div className="rounded-lg border bg-background p-3">
           <p className="text-xs font-medium text-muted-foreground">{new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
-          {!picked && <p className="mt-1 text-sm text-muted-foreground">Nothing on this day: the machine was free.</p>}
+          {!picked && !dayEvents.length && <p className="mt-1 text-sm text-muted-foreground">Nothing on this day: the machine was free.</p>}
           {picked && (() => {
             const Icon = KIND_ICON[picked.kind]
             const tone = periodTone(picked)
@@ -87,8 +88,14 @@ export function MachineCalendar({ machine, periods, sites, month, setMonth, day,
               </div>
             )
           })()}
+          {dayEvents.length > 0 && (
+            <div className="mt-3 grid gap-2">
+              <p className="text-xs font-medium text-muted-foreground">Events on this day</p>
+              {dayEvents.map(e => <EventCard key={e.id} e={e} siteTitle={e.site_id ? sites.get(e.site_id)?.title : undefined} />)}
+            </div>
+          )}
         </div>
-      )}
+      )} />
     </div>
   )
 }

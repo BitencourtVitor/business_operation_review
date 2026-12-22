@@ -114,5 +114,14 @@
   "6902ef60-1cc3-4284-aa23-07e481d24ccd": { "nome": "Trencher", "img": "att-trencher.jpg", "conf": "alta" },
   "01d5536e-6b7e-422e-90f5-7fb30139a7c8": { "nome": "Truss Boom", "img": "att-extension-trusses.jpg", "conf": "alta" },
   "23e9e918-c2c8-47de-9b07-e0e42f5e3867": { "nome": "Window Bracket", "img": "att-window-bracket.webp", "conf": "alta" },
-  "3a42db95-f114-4c1b-91fa-514780314f35": { "nome": "Window Bracket (Boom Lift)", "img": "att-window-bracket.webp", "conf": "alta" }
+  "3a42db95-f114-4c1b-91fa-514780314f35": { "nome": "Window Bracket (Boom Lift)", "img": "att-window-bracket.webp", "conf": "alta" },
+
+  "d3940291-bf87-4f8f-b82f-cb380ad48748": { "nome": "Man Basket", "img": "man-basket.jpg", "conf": "alta", "origem": "machines-bucket", "fundo": "grade" },
+  "79496b1f-416e-488f-abec-a8cee2defcc9": { "nome": "Mini Man Basket", "img": "man-basket.jpg", "conf": "media", "origem": "machines-bucket", "fundo": "grade" },
+  "b3cd8f02-94ec-4199-b0ac-e4642f419e6d": { "nome": "Mini Storage Container", "img": "mini-storage-container.png", "conf": "alta", "origem": "machines-bucket" },
+  "ed9a7192-fbac-4644-9f3f-03ba34012bb4": { "nome": "Boom Lift Articulated Big 150ft", "img": "boomlift.png", "conf": "media", "origem": "machines-bucket" },
+  "42de4d5e-c368-4691-9252-57d1d7f8e00c": { "nome": "Boom Lift Straight 150ft", "img": "boomlift.png", "conf": "media", "origem": "machines-bucket" },
+  "70b0e172-c77b-42d6-91e4-c42df4a7abe5": { "nome": "Boom Lift Tracked Crawler 65ft STR", "img": "boomlift.png", "conf": "media", "origem": "machines-bucket" },
+  "9ffa0839-5f2c-408f-9cc4-f3b6ade8bbb7": { "nome": "Forklift Hook", "img": "forklift.png", "conf": "media", "origem": "machines-bucket" },
+  "96488dc0-8e5c-4cfe-a938-add32e273691": { "nome": "Self Dumping Hopper", "img": "trash-hopper.png", "conf": "alta", "origem": "machines-bucket" }
 }
