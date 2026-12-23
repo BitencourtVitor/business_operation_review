@@ -44,9 +44,12 @@ export function SubcontractorPicker({
           <PickerSearchList
             options={options}
             selected={value}
-            placeholder="Search subcontractor…"
+            placeholder="Search or type a company…"
             emptyLabel="No subcontractor registered."
             onPick={name => { onChange(name); setOpen(false) }}
+            // Empresa que ainda não está no Subcontractor Docs: o pedido de
+            // orçamento sai assim mesmo, com o nome digitado (Florence, 23/12).
+            onCreate={name => { onChange(name); setOpen(false) }}
           >
             <PickerRow
               label="Not assigned"

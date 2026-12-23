@@ -79,7 +79,6 @@ export type IntegMode = "all" | "done" | "pendent"
 
 export interface IntegFilters {
   builderlog:   IntegMode
-  buildertrend: IntegMode
   qbTime:       IntegMode
   machines:     IntegMode
   storage:      IntegMode
@@ -87,7 +86,7 @@ export interface IntegFilters {
 }
 
 export const DEFAULT_INTEG: IntegFilters = {
-  builderlog: "all", buildertrend: "all", qbTime: "all",
+  builderlog: "all", qbTime: "all",
   machines: "all", storage: "all", contract: "all",
 }
 

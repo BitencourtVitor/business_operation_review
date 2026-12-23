@@ -104,7 +104,6 @@ export function EditProjectSection({
       if (statusFilter  !== "all" && p.status  !== statusFilter)  return false
       if (!applyInteg(integ.qbTime, p.qbTime)) return false
       if (!applyInteg(integ.builderlog,   isBuilderLogDone(p)))  return false
-      if (!applyInteg(integ.buildertrend, p.buildertrend))      return false
       if (!applyInteg(integ.machines,     isMachinesDone(p)))   return false
       if (!applyInteg(integ.storage,      p.storage))           return false
       if (!applyInteg(integ.contract,     isContractDone(p)))   return false
@@ -216,8 +215,6 @@ export function EditProjectSection({
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">External Integrations</p>
                   <IntegRow label="BuilderLog"   value={integ.builderlog}   onChange={v => onInteg("builderlog", v)}
                     icon={<><img src="/images/icon_builderlog.png" alt="" className="h-4 w-4 object-contain dark:hidden" /><img src="/images/icon_builderlog_dark.png" alt="" className="hidden h-4 w-4 object-contain dark:block" /></>} />
-                  <IntegRow label="Buildertrend" value={integ.buildertrend} onChange={v => onInteg("buildertrend", v)}
-                    icon={<><img src="/images/icon_buildertrend.png" alt="" className="h-4 w-4 object-contain dark:hidden" /><img src="/images/icon_buildertrend_dark.png" alt="" className="hidden h-4 w-4 object-contain dark:block" /></>} />
                   <IntegRow label="QBTime"       value={integ.qbTime}       onChange={v => onInteg("qbTime", v)}
                     icon={<><img src="/images/icon_qbtime.png" alt="" className="h-4 w-4 object-contain dark:hidden" /><img src="/images/icon_qbtime_dark.png" alt="" className="hidden h-4 w-4 object-contain dark:block" /></>} />
                 </div>

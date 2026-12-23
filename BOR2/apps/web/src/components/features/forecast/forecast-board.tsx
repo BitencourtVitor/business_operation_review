@@ -29,7 +29,6 @@ interface StatusToggles {
 
 interface IntegFilters {
   builderlog:   IntegMode
-  buildertrend: IntegMode
   qbTime:       IntegMode
   machines:     IntegMode
   storage:      IntegMode
@@ -57,7 +56,7 @@ const STATUS_ROWS: { key: keyof StatusToggles; label: string; color: string }[] 
 ]
 
 const DEFAULT_STATUS: StatusToggles = { overdue: "on", planned: "on", active: "off", completed: "off" }
-const DEFAULT_INTEG: IntegFilters   = { builderlog: "all", buildertrend: "all", qbTime: "all", machines: "all", storage: "all", contract: "all" }
+const DEFAULT_INTEG: IntegFilters   = { builderlog: "all", qbTime: "all", machines: "all", storage: "all", contract: "all" }
 
 const STATUS_METRIC_COLORS: Record<ForecastDisplayStatus, string> = {
   active:    "text-green-600 dark:text-green-400",
@@ -334,8 +333,6 @@ function FiltersPopover(props: FiltersPopoverProps) {
               <SectionLabel>External Integrations</SectionLabel>
               <IntegRow label="BuilderLog"   value={integ.builderlog}   onChange={v => onInteg("builderlog", v)}
                 icon={<><img src="/images/icon_builderlog.png" alt="" className="h-4 w-4 object-contain dark:hidden" /><img src="/images/icon_builderlog_dark.png" alt="" className="hidden h-4 w-4 object-contain dark:block" /></>} />
-              <IntegRow label="Buildertrend" value={integ.buildertrend} onChange={v => onInteg("buildertrend", v)}
-                icon={<><img src="/images/icon_buildertrend.png" alt="" className="h-4 w-4 object-contain dark:hidden" /><img src="/images/icon_buildertrend_dark.png" alt="" className="hidden h-4 w-4 object-contain dark:block" /></>} />
               <IntegRow label="QBTime"       value={integ.qbTime}       onChange={v => onInteg("qbTime", v)}
                 icon={<><img src="/images/icon_qbtime.png" alt="" className="h-4 w-4 object-contain dark:hidden" /><img src="/images/icon_qbtime_dark.png" alt="" className="hidden h-4 w-4 object-contain dark:block" /></>} />
             </div>
@@ -451,7 +448,6 @@ export function ForecastBoard({ title, metricsHref }: {
       // Integration filters
       if (!applyInteg(integ.qbTime,       p.qbTime))            return false
       if (!applyInteg(integ.builderlog,   isBuilderLogDone(p))) return false
-      if (!applyInteg(integ.buildertrend, p.buildertrend))     return false
       if (!applyInteg(integ.machines,     isMachinesDone(p)))  return false
       if (!applyInteg(integ.storage,      p.storage))          return false
       if (!applyInteg(integ.contract,     isContractDone(p)))  return false

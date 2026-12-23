@@ -89,8 +89,6 @@ function getCompletionMetrics(p: ForecastProject) {
     total += bl.length
     done  += bl.filter((d) => isTruthy(d.status)).length
   }
-  // BuilderTrend
-  total++; if (p.buildertrend) done++
   // QB Time
   total++; if (p.qbTime) done++
   // Storage
@@ -382,7 +380,7 @@ export function ForecastCard({ project: p, dateMode }: { project: ForecastProjec
             )}
           </div>
 
-          {/* Right column: 2×3 icon grid */}
+          {/* Right column: icon grid */}
           <div className="flex flex-col items-center gap-1.5">
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 28px)", gap: 6 }}>
               {/* BuilderLog */}
@@ -391,14 +389,6 @@ export function ForecastCard({ project: p, dateMode }: { project: ForecastProjec
                 <img src="/images/icon_builderlog.png"      alt="BuilderLog" style={{ width: 16, height: 16, objectFit: "contain" }} className="dark:hidden" />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/images/icon_builderlog_dark.png" alt="BuilderLog" style={{ width: 16, height: 16, objectFit: "contain" }} className="hidden dark:block" />
-              </IconSlot>
-  
-              {/* BuilderTrend */}
-              <IconSlot done={p.buildertrend} title="BuilderTrend">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/images/icon_buildertrend.png"      alt="BT" style={{ width: 16, height: 16, objectFit: "contain" }} className="dark:hidden" />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/images/icon_buildertrend_dark.png" alt="BT" style={{ width: 16, height: 16, objectFit: "contain" }} className="hidden dark:block" />
               </IconSlot>
   
               {/* QB Time */}

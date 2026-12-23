@@ -17,11 +17,21 @@ Homes). Este arquivo cobre as demais integrações e vale para qualquer cliente
 
 O Storage (`Premium - Storage`, projeto Supabase `mmohmdhhoroupsjgakpg`, separado
 deste repo) é o sistema de controle de estoque/materiais por obra. `forecast_core.storage`
-(boolean) indica se a obra já foi cadastrada lá — **não é seedado automaticamente**
-como `forecast_fieldwire`/`forecast_machines`; é cadastro manual.
+(boolean) indica se a obra já foi cadastrada lá.
+
+**Desde 22/12/2026 (F-49) o cadastro é automático**: o job `storage_sync`
+([`storage_sync.go`](../apps/api/internal/jobs/storage_sync.go)) roda a cada 10 minutos. Obra do
+Framing que já existe no Storage com o nome da convenção (seção 1.2) vira `storage = true`; obra
+criada no Forecast a partir de 22/12/2026 que não está lá é cadastrada, com o `house_model` dos
+lotes-irmãos (nenhum se a comunidade não tem, ou se a obra é Private). Obra anterior a essa data
+não é criada sozinha. Nome fora da convenção (ex.: `"Chauncy Lake - Building 8"`) não casa e
+segue manual.
 
 ### 1.1. Onde/como escrever no Storage
 
+- **Atualização de 22/12/2026:** a chave `PREMIUM_STORAGE_KEY` do BOR consegue `INSERT` em
+  `projects` (a concessão padrão do Supabase segue de pé; o `GRANT SELECT` abaixo não revoga nada).
+  É por ela que o `storage_sync` cadastra. O parágrafo seguinte ficou como histórico.
 - **A anon key é somente leitura** — `grant_external_access.sql` só concede `GRANT SELECT`
   pra `anon`/`authenticated` nas tabelas `projects`, `house_models`, `house_model_products`,
   etc. (propositalmente: outros projetos, como o BOR2, só devem *consumir* esses dados,

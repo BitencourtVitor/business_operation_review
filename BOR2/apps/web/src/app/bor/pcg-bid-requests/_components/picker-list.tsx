@@ -12,13 +12,14 @@ export type PickerOption = {
 // The popover body every picker on this page shares: search pinned at the top,
 // only the rows below it scroll.
 export function PickerSearchList({
-  options, selected, placeholder, emptyLabel, onPick, children,
+  options, selected, placeholder, emptyLabel, onPick, onCreate, children,
 }: {
   options: PickerOption[]
   selected?: string
   placeholder: string
   emptyLabel: string
   onPick: (value: string) => void
+  onCreate?: (term: string) => void  // aceita o que foi digitado quando não está na lista
   children?: React.ReactNode   // extra rows pinned above the results
 }) {
   const [search, setSearch] = useState("")
@@ -28,6 +29,11 @@ export function PickerSearchList({
     if (!term) return options
     return options.filter(o => `${o.label} ${o.hint ?? ""}`.toLowerCase().includes(term))
   }, [options, search])
+
+  const term = search.trim()
+  const create = onCreate && term && !options.some(o => o.label.toLowerCase() === term.toLowerCase())
+    ? <PickerRow label={`Use "${term}"`} hint="not registered" selected={false} onClick={() => onCreate(term)} />
+    : null
 
   return (
     <>
@@ -56,8 +62,9 @@ export function PickerSearchList({
       </div>
 
       <div className="max-h-[240px] overflow-y-auto p-1">
+        {create}
         {visible.length === 0 ? (
-          <p className="py-6 text-center text-xs text-muted-foreground">
+          create ? null : <p className="py-6 text-center text-xs text-muted-foreground">
             {search ? "No match." : emptyLabel}
           </p>
         ) : (

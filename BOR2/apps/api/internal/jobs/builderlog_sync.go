@@ -224,10 +224,9 @@ func syncBuilderLogStatus(ctx context.Context, tx pgx.Tx, statuses map[string]st
 	if err != nil {
 		return err
 	}
-	moves := map[string][]int64{}
+	moves := map[string][]string{}
 	for rows.Next() {
-		var id int64
-		var company, current string
+		var id, company, current string
 		var site, unit *string
 		if err := rows.Scan(&id, &company, &site, &unit, &current); err != nil {
 			rows.Close()

@@ -821,7 +821,9 @@ func main() {
 
 	machinesSyncJob := jobs.NewMachinesSyncJob(db, os.Getenv("MACHINES_API_TOKEN"))
 
-	scheduler := jobs.NewScheduler(alertsJob, permitAlertsJob, workersCompReviewJob, qbSyncJob, builderLogSyncJob, progressReleaseJob, machinesSyncJob)
+	storageSyncJob := jobs.NewStorageSyncJob(db, os.Getenv("PREMIUM_STORAGE_URL"), os.Getenv("PREMIUM_STORAGE_KEY"))
+
+	scheduler := jobs.NewScheduler(alertsJob, permitAlertsJob, workersCompReviewJob, qbSyncJob, builderLogSyncJob, progressReleaseJob, machinesSyncJob, storageSyncJob)
 	go scheduler.Start(jobCtx)
 
 	// ── Graceful Shutdown ─────────────────────────────────────────────────────
