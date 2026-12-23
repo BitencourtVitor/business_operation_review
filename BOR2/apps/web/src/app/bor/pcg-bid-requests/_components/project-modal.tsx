@@ -757,9 +757,11 @@ function TradeView({
   // goes. Only demanded of trades that go through a bid: the schedule is set on
   // the approval, and a direct-contract trade never has one to set it on.
   const scheduled = scheduleInForce(projectTrade).length > 0
+  // Questionário incompleto não trava papel (Florence, 23/12): a obra segue
+  // marcada como "Questionnaire pending" até a última pergunta ser respondida.
   const contractReady = trade.hasBidForm
     ? !!approved && !staleApproval && scheduled
-    : complete
+    : true
 
   const overrideCount = Object.keys(projectTrade.moduleOverrides ?? {}).length
   const bids = roundBids(projectTrade, current)
@@ -938,7 +940,7 @@ function TradeView({
               label="Bid request"
               icon={FileOutput}
               variant="outline"
-              blocked={complete ? null : `Answer all ${total} questions first`}
+              blocked={null}
               onClick={() => onGenerate("bid")}
             />
           )}
@@ -947,7 +949,6 @@ function TradeView({
             icon={FileSignature}
             blocked={
               contractReady ? null
-              : !complete ? `Answer all ${total} questions first`
               : staleApproval ? "The answers changed — the bid needs a new approval"
               : !approved ? "The bid has to be approved first"
               : "Set the payment schedule on the approved bid first"

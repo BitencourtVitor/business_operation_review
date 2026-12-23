@@ -14,7 +14,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { useAuth } from "@/hooks/use-auth"
-import { usePermission } from "@/hooks/use-permission"
 import { eventMeta } from "../_lib/status-meta"
 import {
   availableEventTypes, bidAmountOf, blockedReason, compareEvents, diffParams, eventDateBounds,
@@ -715,14 +714,13 @@ export function EventTimeline({
   overrideCount: number
 }) {
   const { user } = useAuth()
-  const { isDev } = usePermission()
   const [logging, setLogging] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
 
-  // Só o dev dispensa o questionário. O que se lança assim é fato anterior ao
-  // sistema — orçamento que já foi pedido e já voltou —, e a obra fica marcada
-  // como questionnaire_pending até alguém responder as perguntas.
-  const bypass = isDev
+  // O questionário não trava o evento (Florence, 23/12): o pedido sai para quem
+  // ainda não tem tudo definido, e a obra fica como questionnaire_pending até
+  // alguém responder as perguntas.
+  const bypass = true
   const step = nextStepHint(trade, projectTrade, { complete, staleApproval: !!staleApproval })
   const flow = eventFlow(trade)
   const options = availableEventTypes(trade, projectTrade, { complete, current, bypass })
