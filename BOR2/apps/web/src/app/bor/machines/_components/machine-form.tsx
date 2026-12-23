@@ -2,12 +2,12 @@
 
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { BadgeDollarSign, Building2, Hash, Repeat, Tractor } from "lucide-react"
+import { BadgeDollarSign, Banknote, Building2, CircleDollarSign, Hash, NotebookPen, Repeat, Save, Tractor, Truck, X } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Textarea } from "@/components/ui/textarea"
-import { Field, FieldInput, IconSelect } from "@/components/common/form-fields"
+import { Field, FieldInput, FieldTextarea, IconSelect } from "@/components/common/form-fields"
+import { MODAL, MODAL_BODY, MODAL_FOOT, MODAL_HEAD } from "./block"
 import { SearchableSelect } from "@/components/common/searchable-select"
 import { machinesService, type MachineRow, type MachineTypeRow, type SupplierRow } from "@/services/machines.service"
 
@@ -33,9 +33,12 @@ export function MachineForm({ machine, types, onClose }: { machine: MachineRow |
 
   return (
     <Dialog open onOpenChange={o => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader><DialogTitle>{machine ? `Edit ${machine.unit_number}` : "New machine"}</DialogTitle></DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-2">
+      <DialogContent className={`${MODAL} sm:max-w-lg`}>
+        <DialogHeader className={MODAL_HEAD}>
+          <Tractor className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <DialogTitle className="text-base">{machine ? `Edit ${machine.unit_number}` : "New Machine"}</DialogTitle>
+        </DialogHeader>
+        <div className={`${MODAL_BODY} grid content-start gap-3 sm:grid-cols-2`}>
           <Field label="Unit number"><FieldInput icon={Hash} value={m.unit_number ?? ""} onChange={v => set("unit_number", v)} placeholder="B854804" /></Field>
           <Field label="Ownership">
             <IconSelect icon={Building2} value={m.ownership_type ?? "rented"} onChange={v => set("ownership_type", v)}
@@ -48,7 +51,7 @@ export function MachineForm({ machine, types, onClose }: { machine: MachineRow |
           {alugada && (
             <>
               <Field label="Supplier">
-                <IconSelect icon={Building2} value={m.supplier_id ?? ""} onChange={v => set("supplier_id", v || null)}
+                <IconSelect icon={Truck} value={m.supplier_id ?? ""} onChange={v => set("supplier_id", v || null)}
                   options={[{ value: "", label: "Choose" }, ...(suppliers.data ?? []).map(s => ({ value: s.id, label: s.nome }))]} />
               </Field>
               <Field label="Billing">
@@ -56,15 +59,15 @@ export function MachineForm({ machine, types, onClose }: { machine: MachineRow |
                   options={[{ value: "daily", label: "Daily" }, { value: "weekly", label: "Weekly" }, { value: "monthly", label: "Monthly" }]} />
               </Field>
               <Field label="Daily rate"><FieldInput icon={BadgeDollarSign} type="number" value={String(m.daily_rate ?? "")} onChange={v => set("daily_rate", num(v))} /></Field>
-              <Field label="Weekly rate"><FieldInput icon={BadgeDollarSign} type="number" value={String(m.weekly_rate ?? "")} onChange={v => set("weekly_rate", num(v))} /></Field>
-              <Field label="Monthly rate"><FieldInput icon={BadgeDollarSign} type="number" value={String(m.monthly_rate ?? "")} onChange={v => set("monthly_rate", num(v))} /></Field>
+              <Field label="Weekly rate"><FieldInput icon={CircleDollarSign} type="number" value={String(m.weekly_rate ?? "")} onChange={v => set("weekly_rate", num(v))} /></Field>
+              <Field label="Monthly rate"><FieldInput icon={Banknote} type="number" value={String(m.monthly_rate ?? "")} onChange={v => set("monthly_rate", num(v))} /></Field>
             </>
           )}
-          <Field label="Notes" className="sm:col-span-2"><Textarea rows={2} value={m.notas ?? ""} onChange={e => set("notas", e.target.value)} /></Field>
+          <Field label="Notes" className="sm:col-span-2"><FieldTextarea icon={NotebookPen} rows={2} value={m.notas ?? ""} onChange={v => set("notas", v)} /></Field>
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => save.mutate()} disabled={!ok || save.isPending}>{save.isPending ? "Saving..." : "Save"}</Button>
+        <DialogFooter className={MODAL_FOOT}>
+          <Button variant="outline" onClick={onClose}><X className="h-4 w-4" /> Cancel</Button>
+          <Button onClick={() => save.mutate()} disabled={!ok || save.isPending}><Save className="h-4 w-4" /> {save.isPending ? "Saving..." : "Save"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

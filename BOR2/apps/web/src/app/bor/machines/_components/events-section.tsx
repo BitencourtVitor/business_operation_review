@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CalendarClock, History, ListFilter, Mail, MapPin, Pencil, Plus, Trash2, Share2, CalendarDays, CircleCheck, CircleX, KeyRound, TriangleAlert, Activity } from "lucide-react"
+import { CalendarClock, History, ListFilter, Mail, MapPin, Pencil, Plus, Trash2, Share2, CalendarDays, CircleCheck, CircleX, KeyRound, TriangleAlert, Activity, ChevronLeft, ChevronRight, FileText, X } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -15,7 +15,7 @@ import {
   machinesService, type AllocationPeriod, type EmailRecipient, type MachineEvent, type MachineRow, type MachineTypeRow,
   type MachineUser, type SiteRow, type SupplierRow,
 } from "@/services/machines.service"
-import { Block, FilterBar, HEADER_TABS } from "./block"
+import { Block, FilterBar, HEADER_TABS, MODAL, MODAL_BODY, MODAL_FOOT, MODAL_HEAD } from "./block"
 import { TypeImage } from "./type-image"
 import { EventForm } from "./event-form"
 import { EventShare, type ShareInfo } from "./event-share"
@@ -28,6 +28,8 @@ import { short, STATUS } from "../_lib/status"
 // Listas de e-mail do Machines: quem recebe cada aviso.
 const LISTAS: Record<string, string> = { geral: "All events", manutencao_corretiva: "Corrective maintenance" }
 const usd = (v: number) => v.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
+
+const POR_PAGINA = 25
 
 // A busca vem do topo da página (MA-20); aqui ficam só os filtros próprios de eventos.
 export function EventsSection({ periods, query }: { periods: AllocationPeriod[]; query: string }) {
@@ -47,6 +49,7 @@ export function EventsSection({ periods, query }: { periods: AllocationPeriod[];
   const confs = useQuery({ queryKey: ["machines", "allocation_event_confirmations"], queryFn: () => machinesService.table<Confirmacao>("allocation_event_confirmations") })
   const conf = useMemo(() => new Map((confs.data ?? []).map(x => [x.event_id, x])), [confs.data])
   const [ate, setAte] = useState<string | null>(null)
+  const [pagina, setPagina] = useState({ filtro: "", n: 0 })
   const engine = useQuery({ queryKey: ["machines"], queryFn: machinesService.load })
   const estado = useMemo(() => new Map((engine.data?.machines ?? []).map(m => [m.id, m])), [engine.data])
   const novo = (ev: Partial<MachineEvent> & Record<string, unknown>) => setForm(ev as Partial<MachineEvent>)
@@ -86,6 +89,11 @@ export function EventsSection({ periods, query }: { periods: AllocationPeriod[];
     .filter(e => busca([unit.get(e.machine_id ?? ""), sites.get(e.site_id ?? "")?.title, e.notas, e.downtime_description, EVENT_TYPES[e.event_type].label,
       who.get(e.created_by ?? ""), e.requested_by_name, e.validated_by_name, ...((e as { allocation_subcontractors?: string[] }).allocation_subcontractors ?? [])].filter(Boolean).join(" ")))
     .sort((a, b) => b.event_date.localeCompare(a.event_date))
+  // ponytail: paginação no cliente; o histórico inteiro já vem numa consulta. Paginar no servidor se a lista crescer muito.
+  const filtro = [type, site, de, ate, soPendentes, query].join("|")
+  const paginas = Math.max(1, Math.ceil(history.length / POR_PAGINA))
+  const n = pagina.filtro === filtro ? Math.min(pagina.n, paginas - 1) : 0
+  const irPara = (x: number) => setPagina({ filtro, n: x })
   // Alocações que valem hoje: período de alocação ainda sem fim real (o mesmo critério do mapa).
   const active = periods
     .filter(p => p.kind === "allocation" && !p.actualEnd && p.status !== "scheduled" && (!site || p.siteId === site))
@@ -172,7 +180,7 @@ export function EventsSection({ periods, query }: { periods: AllocationPeriod[];
         <div className="min-h-0 flex-1 divide-y overflow-y-auto">
           {events.isLoading && <p className="p-4 text-sm text-muted-foreground">Loading events...</p>}
           {!events.isLoading && history.length === 0 && <p className="p-4 text-sm text-muted-foreground">No event matches.</p>}
-          {history.map(e => {
+          {history.slice(n * POR_PAGINA, (n + 1) * POR_PAGINA).map(e => {
             const t = EVENT_TYPES[e.event_type]
             const by = [e.requested_by_name && `Recorded by ${e.requested_by_name}`, e.validated_by_name && `validated by ${e.validated_by_name}`].filter(Boolean).join(", ")
             return (
@@ -209,6 +217,14 @@ export function EventsSection({ periods, query }: { periods: AllocationPeriod[];
               </div>
             )
           })}
+        </div>
+      )}
+      {tab === "history" && paginas > 1 && (
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t px-4 py-2 text-xs text-muted-foreground">
+          <span className="tabular-nums">{n * POR_PAGINA + 1}-{Math.min((n + 1) * POR_PAGINA, history.length)} of {history.length}</span>
+          <Button size="icon" variant="outline" className="h-7 w-7" aria-label="Previous page" disabled={n === 0} onClick={() => irPara(n - 1)}><ChevronLeft className="h-4 w-4" /></Button>
+          <span className="tabular-nums">{n + 1} / {paginas}</span>
+          <Button size="icon" variant="outline" className="h-7 w-7" aria-label="Next page" disabled={n >= paginas - 1} onClick={() => irPara(n + 1)}><ChevronRight className="h-4 w-4" /></Button>
         </div>
       )}
 
@@ -285,15 +301,20 @@ function ConfirmDialog({ eventId, onClose }: { eventId: string; onClose: () => v
   })
   return (
     <Dialog open onOpenChange={o => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Confirm event</DialogTitle>
-          <DialogDescription>Attach the document that proves it happened.</DialogDescription>
+      <DialogContent className={`${MODAL} sm:max-w-md`}>
+        <DialogHeader className={MODAL_HEAD}>
+          <CircleCheck className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <div className="min-w-0">
+            <DialogTitle className="text-base">Confirm Event</DialogTitle>
+            <DialogDescription>Attach the document that proves it happened.</DialogDescription>
+          </div>
         </DialogHeader>
-        {file && <p className="break-words rounded-md border px-3 py-2 text-sm">{file.name}</p>}
-        <PickFiles label={file ? "Choose another file" : "Choose file"} onPick={f => setFile(f[0] ?? null)} />
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+        <div className={`${MODAL_BODY} grid gap-2`}>
+          {file && <p className="flex items-center gap-2 break-words rounded-md border px-3 py-2 text-sm"><FileText className="h-4 w-4 shrink-0 text-muted-foreground" />{file.name}</p>}
+          <PickFiles label={file ? "Choose another file" : "Choose file"} onPick={f => setFile(f[0] ?? null)} />
+        </div>
+        <DialogFooter className={MODAL_FOOT}>
+          <Button variant="outline" onClick={onClose}><X className="h-4 w-4" /> Cancel</Button>
           <Button onClick={() => save.mutate()} disabled={!file || save.isPending}><CircleCheck className="h-4 w-4" /> {save.isPending ? "Confirming..." : "Confirm"}</Button>
         </DialogFooter>
       </DialogContent>

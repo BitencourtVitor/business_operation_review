@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { CalendarClock, CalendarDays, CircleCheck, CircleDot, History, Info, ListFilter, MapPin, Tractor, TriangleAlert, Truck, Wrench } from "lucide-react"
+import { CalendarClock, CalendarDays, CircleCheck, CircleDot, History, Info, ListFilter, MapPin, TriangleAlert, Truck, Wrench } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { IconSelect } from "@/components/common/form-fields"
-import { machinesService, type AllocationPeriod, type Machine, type MachineUser } from "@/services/machines.service"
+import { machinesService, type AllocationPeriod, type MachineUser } from "@/services/machines.service"
 import { EVENT_TYPES } from "../_lib/event-types"
 import { CALENDAR_LEGEND, dayTone, iso, money, periodTone, short } from "../_lib/status"
 import { SiteName } from "./site-name"
@@ -25,13 +25,13 @@ const CYCLE_TEXT: Record<string, string> = {
   Scheduled: "text-blue-600 dark:text-blue-400", Finished: "text-indigo-600 dark:text-indigo-400",
 }
 
-/** Botão que abre os detalhes da obra; com `label`, botão com texto, senão só o ícone. */
+/** Botão que abre os detalhes da obra: com `label`, o ícone de informação (o texto vira só o nome acessível); senão, o calendário. */
 export function SiteDetailsButton({ siteId, label }: { siteId: string; label?: string }) {
   const [open, setOpen] = useState(false)
   return (
     <>
       {label
-        ? <Button size="sm" variant="outline" className="h-7" onClick={() => setOpen(true)}><Info className="h-3.5 w-3.5" /> {label}</Button>
+        ? <Button size="icon" variant="outline" className="h-7 w-7" aria-label={label} title={label} onClick={() => setOpen(true)}><Info className="h-3.5 w-3.5" /></Button>
         : <Button size="icon" variant="ghost" className="h-7 w-7 opacity-60 group-hover:opacity-100" aria-label="Jobsite details" title="Jobsite details" onClick={() => setOpen(true)}>
             <CalendarDays className="h-3.5 w-3.5" />
           </Button>}
@@ -48,7 +48,7 @@ function SiteDetails({ siteId, onClose }: { siteId: string; onClose: () => void 
   const events = useQuery({ queryKey: ["machines", "allocation_events"], queryFn: () => machinesService.table<EventDetail>("allocation_events") })
   const users = useQuery({ queryKey: ["machines", "users"], queryFn: () => machinesService.table<MachineUser>("users") })
   const [status, setStatus] = useState("")
-  const [tab, setTab] = useState<"calendar" | "history" | "machines">("calendar")
+  const [tab, setTab] = useState<"calendar" | "history">("calendar")
   const [cycleId, setCycleId] = useState<string | null>(null)
   const [month, setMonth] = useState<Date | null>(null)
   const today = iso(new Date())
@@ -120,12 +120,10 @@ function SiteDetails({ siteId, onClose }: { siteId: string; onClose: () => void 
                 <TabsList className="w-full sm:w-auto">
                   <TabsTrigger value="calendar"><CalendarDays className="h-3.5 w-3.5" /> Calendar</TabsTrigger>
                   <TabsTrigger value="history"><History className="h-3.5 w-3.5" /> Events</TabsTrigger>
-                  <TabsTrigger value="machines"><Tractor className="h-3.5 w-3.5" /> Machines</TabsTrigger>
                 </TabsList>
               </Tabs>
               <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                {tab === "machines" ? <MachineHistory cycles={cycles} machines={machines} end={end} onPick={p => { pick(p); setTab("calendar") }} />
-                  : !cycle ? <p className="text-sm text-muted-foreground">Choose an allocation to see its {tab === "calendar" ? "calendar" : "events"}.</p>
+                {!cycle ? <p className="text-sm text-muted-foreground">Choose an allocation to see its {tab === "calendar" ? "calendar" : "events"}.</p>
                   : tab === "calendar" ? (
                     <SiteCalendar siteId={siteId} cycle={cycle} periods={data.periods} today={today}
                       end={end(cycle)} month={month ?? new Date(`${(cycle.actualEnd ? cycle.start : cycle.status === "scheduled" ? cycle.start : today).slice(0, 7)}-01T12:00:00`)} setMonth={setMonth} />
@@ -195,35 +193,3 @@ function CycleEvents({ events, loading, title, who }: {
   )
 }
 
-// Histórico de máquinas da obra (F-24): cada máquina que passou por aqui, quando e quanto custou.
-function MachineHistory({ cycles, machines, end, onPick }: {
-  cycles: AllocationPeriod[]; machines: Map<string, Machine>
-  end: (p: AllocationPeriod) => string; onPick: (p: AllocationPeriod) => void
-}) {
-  const groups = [...cycles.reduce((g, p) => g.set(p.machineId, [...(g.get(p.machineId) ?? []), p]), new Map<string, AllocationPeriod[]>())]
-  if (!groups.length) return <p className="text-sm text-muted-foreground">No machine has been on this jobsite yet.</p>
-  return (
-    <div className="divide-y rounded-xl border">
-      {groups.map(([id, ps]) => {
-        const m = machines.get(id)
-        const first = ps[ps.length - 1], last = ps[0]
-        const open = ps.some(p => !p.actualEnd && p.status !== "scheduled")
-        return (
-          <button key={id} type="button" onClick={() => onPick(last)} className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted/60">
-            {m ? <TypeImage typeId={m.machineType.id} attachment={m.machineType.isAttachment} className="h-10 w-12" /> : <span className="h-10 w-12" />}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{m?.unitNumber ?? "Unknown"} <span className="text-xs font-normal text-muted-foreground">{m?.machineType.name}</span></span>
-              <span className="block text-xs tabular-nums text-muted-foreground">
-                {short(first.start)} to {open ? "today" : short(end(last))}{ps.length > 1 ? `, ${ps.length} allocations` : ""}
-              </span>
-            </span>
-            <span className="shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-              {ps.reduce((n, p) => n + p.daysUsed, 0)} days
-              {ps.some(p => p.cost > 0) && <span className="block font-medium text-foreground">{money(ps.reduce((n, p) => n + p.cost, 0))}</span>}
-            </span>
-          </button>
-        )
-      })}
-    </div>
-  )
-}

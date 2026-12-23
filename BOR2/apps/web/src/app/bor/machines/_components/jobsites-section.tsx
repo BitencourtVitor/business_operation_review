@@ -2,18 +2,17 @@
 
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Archive, ArchiveRestore, Building, Link2, LocateFixed, MapPin, Pencil, Plus, Warehouse } from "lucide-react"
+import { Archive, ArchiveRestore, Building, Link2, LocateFixed, MapPin, NotebookPen, Pencil, Plus, Save, Warehouse, X } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Switch } from "@/components/ui/switch"
-import { Textarea } from "@/components/ui/textarea"
-import { Field, FieldInput } from "@/components/common/form-fields"
+import { Field, FieldInput, FieldTextarea } from "@/components/common/form-fields"
 import { SearchableSelect } from "@/components/common/searchable-select"
 import { clientsCatalogService } from "@/services/clients.service"
 import { machinesService, type Machine, type MachineEvent, type SiteRow } from "@/services/machines.service"
 import { SiteName } from "./site-name"
-import { Block, GLASS } from "./block"
+import { Block, GLASS, MODAL, MODAL_BODY, MODAL_FOOT, MODAL_HEAD } from "./block"
 import { LocationPicker } from "./location-picker"
 import { SiteDetailsButton } from "./site-details"
 
@@ -27,8 +26,10 @@ export function JobsitesSection({ machines, onPick, query }: { machines: Machine
   const [archived, setArchived] = useState(false)
   const [form, setForm] = useState<Partial<SiteRow> | null>(null)
   const hoje = useMemo(() => machines.reduce((m, x) => x.currentSiteId ? m.set(x.currentSiteId, (m.get(x.currentSiteId) ?? 0) + 1) : m, new Map<string, number>()), [machines])
+  // A sede é a mesma da API (flag ou o nome da empresa), não só a flag da tabela.
+  const hq = new Set((engine.data?.sites ?? []).filter(s => s.isHeadquarters).map(s => s.id))
   const list = (sites.data ?? []).filter(s => s.ativo !== archived && `${s.title} ${s.address} ${s.forecast_job_site ?? ""}`.toLowerCase().includes(query.toLowerCase()))
-    .sort((a, b) => Number(b.is_headquarters) - Number(a.is_headquarters) || (hoje.get(b.id) ?? 0) - (hoje.get(a.id) ?? 0) || a.title.localeCompare(b.title))
+    .sort((a, b) => Number(hq.has(b.id)) - Number(hq.has(a.id)) || (hoje.get(b.id) ?? 0) - (hoje.get(a.id) ?? 0) || a.title.localeCompare(b.title))
   const arquivar = useMutation({
     mutationFn: (s: SiteRow) => machinesService.save("sites", { ativo: !s.ativo }, s.id),
     onSuccess: (_, s) => { qc.invalidateQueries({ queryKey: ["machines"] }); toast.success(s.ativo ? "Jobsite archived" : "Jobsite restored") },
@@ -36,7 +37,6 @@ export function JobsitesSection({ machines, onPick, query }: { machines: Machine
   })
 
   // Métricas das obras (F-23), como no Machines; o total de obras já está no contador da lista.
-  const hq = new Set((engine.data?.sites ?? []).filter(s => s.isHeadquarters).map(s => s.id))
   const onSite = machines.filter(m => m.currentSiteId && !hq.has(m.currentSiteId))
   const kpis = [
     { label: "Jobsites in use", value: new Set(onSite.map(m => m.currentSiteId)).size, tone: "" },
@@ -48,9 +48,9 @@ export function JobsitesSection({ machines, onPick, query }: { machines: Machine
 
   return (
     <>
-    <div className="flex shrink-0 gap-2 overflow-x-auto [&>*]:min-w-32 [&>*]:flex-1">
+    <div className="flex shrink-0 gap-1.5 lg:gap-2 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:basis-0">
       {kpis.map(k => (
-        <div key={k.label} className={`rounded-xl border px-3 py-2 ${GLASS}`}>
+        <div key={k.label} className={`rounded-xl border px-2 py-2 lg:px-3 ${GLASS}`}>
           <p className="truncate text-[11px] text-muted-foreground">{k.label}</p>
           <p className={`text-xl font-semibold tabular-nums ${k.value ? k.tone : ""}`}>{k.value}</p>
         </div>
@@ -66,14 +66,16 @@ export function JobsitesSection({ machines, onPick, query }: { machines: Machine
         {!sites.isLoading && list.length === 0 && <p className="p-4 text-sm text-muted-foreground">No jobsite matches.</p>}
         {list.map(s => (
           <div key={s.id} className="group flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted/60">
-            {s.is_headquarters ? <Warehouse className="h-4 w-4 shrink-0 text-muted-foreground" /> : <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />}
+            {hq.has(s.id) ? <Warehouse className="h-4 w-4 shrink-0 text-muted-foreground" /> : <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />}
             <button type="button" onClick={() => onPick(s.id)} className="min-w-0 flex-1 text-left" disabled={!s.ativo}>
               <SiteName title={s.title} className="font-medium" />
               <span className="block truncate text-xs text-muted-foreground">{s.address}</span>
             </button>
-            <span className={`hidden w-64 truncate text-xs md:block ${s.forecast_job_site ? "text-muted-foreground" : "text-amber-500"}`}>
-              <Link2 className="mr-1 inline h-3 w-3" />{s.forecast_job_site ?? (s.is_headquarters ? "Headquarters" : "Not linked to Forecast")}
-            </span>
+            {hq.has(s.id)
+              ? <span className="hidden w-64 truncate text-xs text-muted-foreground md:block"><Warehouse className="mr-1 inline h-3 w-3" />Headquarters</span>
+              : <span className={`hidden w-64 truncate text-xs md:block ${s.forecast_job_site ? "text-muted-foreground" : "text-amber-500"}`}>
+                  <Link2 className="mr-1 inline h-3 w-3" />{s.forecast_job_site ?? "Not linked to Forecast"}
+                </span>}
             <span className="shrink-0 text-right text-xs tabular-nums text-muted-foreground sm:w-24">{hoje.get(s.id) ?? 0}<span className="max-sm:hidden"> machines</span></span>
             <SiteDetailsButton siteId={s.id} />
             <Button size="icon" variant="ghost" className="h-7 w-7 opacity-60 group-hover:opacity-100" aria-label={`Edit ${s.title}`} onClick={() => setForm(s)}>
@@ -126,9 +128,12 @@ function JobsiteForm({ site, onClose }: { site: Partial<SiteRow>; onClose: () =>
   })
   return (
     <Dialog open onOpenChange={o => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader><DialogTitle>{site.id ? `Edit ${site.title}` : "New jobsite"}</DialogTitle></DialogHeader>
-        <div className="grid gap-3">
+      <DialogContent className={`${MODAL} sm:max-w-lg`}>
+        <DialogHeader className={MODAL_HEAD}>
+          <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <DialogTitle className="min-w-0 text-base">{site.id ? `Edit ${site.title}` : "New Jobsite"}</DialogTitle>
+        </DialogHeader>
+        <div className={`${MODAL_BODY} grid content-start gap-3`}>
           <Field label="Name"><FieldInput icon={Building} value={s.title ?? ""} onChange={v => set("title", v)} placeholder="Pulte Homes - Chauncy Lake at Westborough" /></Field>
           <Field label="Address">
             <div className="flex gap-2">
@@ -151,11 +156,11 @@ function JobsiteForm({ site, onClose }: { site: Partial<SiteRow>; onClose: () =>
             <SearchableSelect icon={Link2} value={s.forecast_job_site || "All"} onValueChange={v => set("forecast_job_site", v === "All" ? null : v)}
               allLabel="Not linked" placeholder="Not linked" options={[...new Set((jobSites.data ?? []).map(j => j.name))].sort().map(n => ({ value: n, label: n }))} />
           </Field>
-          <Field label="Notes"><Textarea rows={2} value={s.notas ?? ""} onChange={e => set("notas", e.target.value)} /></Field>
+          <Field label="Notes"><FieldTextarea icon={NotebookPen} rows={2} value={s.notas ?? ""} onChange={v => set("notas", v)} /></Field>
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => save.mutate()} disabled={!s.title?.trim() || !s.address?.trim() || save.isPending}>{save.isPending ? "Saving..." : "Save"}</Button>
+        <DialogFooter className={MODAL_FOOT}>
+          <Button variant="outline" onClick={onClose}><X className="h-4 w-4" /> Cancel</Button>
+          <Button onClick={() => save.mutate()} disabled={!s.title?.trim() || !s.address?.trim() || save.isPending}><Save className="h-4 w-4" /> {save.isPending ? "Saving..." : "Save"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

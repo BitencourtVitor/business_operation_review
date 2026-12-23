@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { Building2, CalendarCheck, CalendarX, FileBarChart, FileSpreadsheet, FileText, KeyRound, Loader2, Tractor, Wrench } from "lucide-react"
+import { Building2, CalendarCheck, CalendarX, ChevronDown, FileBarChart, FileSpreadsheet, FileText, KeyRound, Loader2, Tractor, Wrench } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DateInput, Field, IconMultiSelect, IconSelect } from "@/components/common/form-fields"
@@ -35,7 +35,7 @@ const REPORTS: ({ id: string; title: string; hint: string; extra?: Extra } & Out
 const usDay = (s: string) => `${s.slice(5, 7)}/${s.slice(8, 10)}/${s.slice(0, 4)}`
 
 export function ReportsSection({ machines, sites, query }: { machines: Machine[]; sites: MachineSite[]; query: string }) {
-  const [report, setReport] = useState(REPORTS[0].id)
+  const [report, setReport] = useState<string | null>(null)
   const [from, setFrom] = useState<string | null>(null)
   const [to, setTo] = useState<string | null>(null)
   const [all, setAll] = useState(false)
@@ -44,11 +44,12 @@ export function ReportsSection({ machines, sites, query }: { machines: Machine[]
   const [category, setCategory] = useState("all")
   const [picked, setPicked] = useState<string[]>([])
   const [busy, setBusy] = useState<"pdf" | "excel" | null>(null)
-  const r = REPORTS.find(x => x.id === report)!
+  const r = REPORTS.find(x => x.id === report)
   const shownReports = REPORTS.filter(x => `${x.title} ${x.hint}`.toLowerCase().includes(query.toLowerCase()))
-  const ready = (all || (!!from && !!to && from <= to)) && (r.extra !== "machine" || !!machine) && (r.extra !== "sites" || picked.length > 0)
+  const ready = !!r && (all || (!!from && !!to && from <= to)) && (r.extra !== "machine" || !!machine) && (r.extra !== "sites" || picked.length > 0)
 
   async function run(kind: "pdf" | "excel") {
+    if (!r) return
     const q = new URLSearchParams(all ? { all: "true" } : { from: from!, to: to! })
     if (r.extra === "ownership") q.set("ownership", ownership)
     if (r.extra === "machine") q.set("machine", machine)
@@ -70,64 +71,68 @@ export function ReportsSection({ machines, sites, query }: { machines: Machine[]
 
   return (
     <Block icon={FileBarChart} title="Reports" count={shownReports.length} className="min-h-0 flex-1">
-      <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="grid content-start gap-2 sm:grid-cols-2 lg:grid-cols-1" role="radiogroup" aria-label="Report">
-          {shownReports.length === 0 && <p className="text-sm text-muted-foreground">No report matches.</p>}
-          {shownReports.map(x => (
-            <button key={x.id} type="button" role="radio" aria-checked={x.id === report} onClick={() => setReport(x.id)}
-              className={`flex items-start gap-3 rounded-lg border bg-background/40 p-3 text-left transition-colors hover:bg-muted ${x.id === report ? "border-primary ring-1 ring-primary" : ""}`}>
-              <FileBarChart className={`mt-0.5 h-4 w-4 shrink-0 ${x.id === report ? "text-primary" : "text-muted-foreground"}`} />
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold">{x.title}</span>
-                <span className="block text-xs text-muted-foreground">{x.hint}</span>
-              </span>
-            </button>
-          ))}
-        </div>
+      {/* Só a lista; o relatório escolhido abre os filtros dentro do próprio cartão. */}
+      <div className="grid min-h-0 flex-1 content-start gap-2 overflow-y-auto p-4">
+        {shownReports.length === 0 && <p className="text-sm text-muted-foreground">No report matches.</p>}
+        {shownReports.map(x => {
+          const on = x.id === report
+          return (
+            <div key={x.id} className={`rounded-lg border bg-background/40 transition-colors ${on ? "border-primary ring-1 ring-primary" : "hover:bg-muted"}`}>
+              <button type="button" aria-expanded={on} onClick={() => setReport(on ? null : x.id)} className="flex w-full items-start gap-3 p-3 text-left">
+                <FileBarChart className={`mt-0.5 h-4 w-4 shrink-0 ${on ? "text-primary" : "text-muted-foreground"}`} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{x.title}</span>
+                  <span className="block text-xs text-muted-foreground">{x.hint}</span>
+                </span>
+                <ChevronDown className={`mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform ${on ? "rotate-180" : ""}`} />
+              </button>
+              {on && r && (
+                <div className="grid gap-3 border-t p-3 sm:px-10">
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="From">{all ? <Disabled /> : <DateInput icon={CalendarCheck} value={from} onChange={setFrom} />}</Field>
+                <Field label="To">{all ? <Disabled /> : <DateInput icon={CalendarX} value={to} onChange={setTo} />}</Field>
+              </div>
+              <label className="flex items-center gap-2 text-sm"><Checkbox checked={all} onCheckedChange={v => setAll(!!v)} /> Whole period</label>
+              {from && to && from > to && !all && <p className="text-xs text-red-500">The start comes after the end.</p>}
 
-        <div className="grid content-start gap-3 self-start rounded-lg border bg-background/40 p-4">
-          <p className="text-sm font-semibold">{r.title}</p>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="From">{all ? <Disabled /> : <DateInput icon={CalendarCheck} value={from} onChange={setFrom} />}</Field>
-            <Field label="To">{all ? <Disabled /> : <DateInput icon={CalendarX} value={to} onChange={setTo} />}</Field>
-          </div>
-          <label className="flex items-center gap-2 text-sm"><Checkbox checked={all} onCheckedChange={v => setAll(!!v)} /> Whole period</label>
-          {from && to && from > to && !all && <p className="text-xs text-red-500">The start comes after the end.</p>}
-
-          {r.extra === "ownership" && (
-            <Field label="Machines">
-              <IconSelect icon={KeyRound} value={ownership} onChange={setOwnership}
-                options={[{ value: "all", label: "Owned and rented" }, { value: "owned", label: "Owned only" }, { value: "rented", label: "Rented only" }]} />
-            </Field>
-          )}
-          {r.extra === "machine" && (
-            <Field label="Machine">
-              <IconSelect icon={Tractor} value={machine} onChange={setMachine} empty="No machines."
-                options={[{ value: "", label: "Choose a machine" }, ...machines.map(m => ({ value: m.id, label: `${m.unitNumber}, ${m.machineType.name}` }))]} />
-            </Field>
-          )}
-          {r.extra === "maintenance" && (
-            <Field label="Maintenance">
-              <IconSelect icon={Wrench} value={category} onChange={setCategory}
-                options={[{ value: "all", label: "Preventive and corrective" }, { value: "preventive", label: "Preventive only" }, { value: "corrective", label: "Corrective only" }]} />
-            </Field>
-          )}
-          {r.extra === "sites" && (
-            <Field label="Sites">
-              <IconMultiSelect icon={Building2} value={picked} onChange={setPicked} placeholder="Choose sites"
-                options={sites.filter(s => !s.isHeadquarters).map(s => ({ value: s.id, label: s.title }))} />
-            </Field>
-          )}
-          <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-            <p className="mr-auto text-xs text-muted-foreground">{ready ? "The PDF opens in a new window, ready to print or save." : "Choose the period and the filters to export."}</p>
-            <Button variant="outline" disabled={!ready || !!busy} onClick={() => run("pdf")}>
-              {busy === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} PDF
-            </Button>
-            <Button disabled={!ready || !!busy} onClick={() => run("excel")}>
-              {busy === "excel" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />} Excel
-            </Button>
-          </div>
-        </div>
+              {r.extra === "ownership" && (
+                <Field label="Machines">
+                  <IconSelect icon={KeyRound} value={ownership} onChange={setOwnership}
+                    options={[{ value: "all", label: "Owned and rented" }, { value: "owned", label: "Owned only" }, { value: "rented", label: "Rented only" }]} />
+                </Field>
+              )}
+              {r.extra === "machine" && (
+                <Field label="Machine">
+                  <IconSelect icon={Tractor} value={machine} onChange={setMachine} empty="No machines."
+                    options={[{ value: "", label: "Choose a machine" }, ...machines.map(m => ({ value: m.id, label: `${m.unitNumber}, ${m.machineType.name}` }))]} />
+                </Field>
+              )}
+              {r.extra === "maintenance" && (
+                <Field label="Maintenance">
+                  <IconSelect icon={Wrench} value={category} onChange={setCategory}
+                    options={[{ value: "all", label: "Preventive and corrective" }, { value: "preventive", label: "Preventive only" }, { value: "corrective", label: "Corrective only" }]} />
+                </Field>
+              )}
+              {r.extra === "sites" && (
+                <Field label="Sites">
+                  <IconMultiSelect icon={Building2} value={picked} onChange={setPicked} placeholder="Choose sites"
+                    options={sites.filter(s => !s.isHeadquarters).map(s => ({ value: s.id, label: s.title }))} />
+                </Field>
+              )}
+              <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+                <p className="mr-auto text-xs text-muted-foreground">{ready ? "The PDF opens in a new window, ready to print or save." : "Choose the period and the filters to export."}</p>
+                <Button variant="outline" disabled={!ready || !!busy} onClick={() => run("pdf")}>
+                  {busy === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} PDF
+                </Button>
+                <Button disabled={!ready || !!busy} onClick={() => run("excel")}>
+                  {busy === "excel" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />} Excel
+                </Button>
+              </div>
+                </div>
+              )}
+            </div>
+          )
+        })}
       </div>
     </Block>
   )

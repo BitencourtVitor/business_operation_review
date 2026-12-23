@@ -1,6 +1,12 @@
 // Superfície translúcida dos containers da página (MA-35): o fundo pontilhado do BOR aparece por trás,
 // com blur para o texto manter contraste. Uma só, para sidebar, blocos e métricas não terem cada um a sua.
 export const GLASS = "bg-card/55 backdrop-blur-md"
+// Modal do BOR (o mesmo de Permissions e QB Time Teams): cabeçalho numa faixa com borda, corpo que rola
+// sozinho e rodapé fixo embaixo. O rodapé do componente base conta com o padding do conteúdo, por isso o ajuste.
+export const MODAL = "flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 [&>[data-slot=dialog-close]]:top-3.5 [&>[data-slot=dialog-close]]:right-3"
+export const MODAL_HEAD = "min-h-14 flex-row items-center gap-3 border-b px-5 py-3 pr-12 text-left"
+export const MODAL_BODY = "min-h-0 flex-1 overflow-y-auto p-5"
+export const MODAL_FOOT = "mx-0 mb-0 shrink-0 px-5 py-3"
 // Abas no cabeçalho do bloco: com borda e fundo próprios, senão somem no cabeçalho (MA-32).
 export const HEADER_TABS = "border bg-background/70"
 

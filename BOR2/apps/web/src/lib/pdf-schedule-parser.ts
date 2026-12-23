@@ -14,7 +14,7 @@
 
 let _pdfjsLib: typeof import("pdfjs-dist") | null = null
 
-async function getPdfjs() {
+export async function getPdfjs() {
   if (_pdfjsLib) return _pdfjsLib
   const lib = await import("pdfjs-dist")
   if (typeof window !== "undefined") {

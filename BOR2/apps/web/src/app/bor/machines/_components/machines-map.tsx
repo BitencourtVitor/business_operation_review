@@ -167,7 +167,7 @@ export function MachinesMap({ pins: allPins, selected, hovered, onSelect, onHove
       {/* h-full, não absolute: o Mapbox põe position: relative no contêiner dele. */}
       <div ref={box} className="h-full w-full" />
       {/* Janela da obra com a cara do BOR: o Mapbox só posiciona, quem desenha é o card. */}
-      <style>{`.bor-popup{z-index:30}.bor-popup .mapboxgl-popup-content{background:transparent;padding:0;box-shadow:none}.bor-popup .mapboxgl-popup-tip{display:none}`}</style>
+      <style>{`.mapboxgl-map{font-family:inherit}.bor-popup{z-index:30}.bor-popup .mapboxgl-popup-content{background:transparent;padding:0;box-shadow:none}.bor-popup .mapboxgl-popup-tip{display:none}`}</style>
       {popupBox && popup && createPortal(popup, popupBox)}
       {children}
       <div className="absolute right-3 bottom-3 flex flex-col gap-2">
