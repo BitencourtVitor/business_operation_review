@@ -91,7 +91,6 @@
   "73534905-cc04-4e50-98fe-bc5c74b0dc21": { "nome": "Warehouse Forklift 7000lb", "img": "warehouse-forklift-7-000-lbs.png", "conf": "alta" },
   "0fc64851-c2d6-4f8d-8bc2-d9e4634a0fd7": { "nome": "Wheel Loader 1.0 Yard", "img": "wheel-loader-1-0-yard.png", "conf": "alta" },
   "469b3cde-cd4c-472a-9b45-be0ac3fa2264": { "nome": "Wheel Loader 1.5 Yards", "img": "wheel-loader-1-5-yards.png", "conf": "alta" },
-
   "efb60d53-168b-4359-b02c-abc209850c65": { "nome": "Auger (Skid Steer)", "img": "att-auger.jpg", "conf": "alta" },
   "51c6018e-504e-431e-ab77-11fc4d51400a": { "nome": "Broom", "img": "att-broom.jpg", "conf": "alta" },
   "7d1cba51-d70a-43bf-9c21-1eff3763f707": { "nome": "Brush Cutter", "img": "att-brush-cutter.jpg", "conf": "alta" },
@@ -115,7 +114,6 @@
   "01d5536e-6b7e-422e-90f5-7fb30139a7c8": { "nome": "Truss Boom", "img": "att-extension-trusses.jpg", "conf": "alta" },
   "23e9e918-c2c8-47de-9b07-e0e42f5e3867": { "nome": "Window Bracket", "img": "att-window-bracket.webp", "conf": "alta" },
   "3a42db95-f114-4c1b-91fa-514780314f35": { "nome": "Window Bracket (Boom Lift)", "img": "att-window-bracket.webp", "conf": "alta" },
-
   "d3940291-bf87-4f8f-b82f-cb380ad48748": { "nome": "Man Basket", "img": "man-basket.jpg", "conf": "alta", "origem": "machines-bucket", "fundo": "grade" },
   "79496b1f-416e-488f-abec-a8cee2defcc9": { "nome": "Mini Man Basket", "img": "man-basket.jpg", "conf": "media", "origem": "machines-bucket", "fundo": "grade" },
   "b3cd8f02-94ec-4199-b0ac-e4642f419e6d": { "nome": "Mini Storage Container", "img": "mini-storage-container.png", "conf": "alta", "origem": "machines-bucket" },
@@ -123,5 +121,21 @@
   "42de4d5e-c368-4691-9252-57d1d7f8e00c": { "nome": "Boom Lift Straight 150ft", "img": "boomlift.png", "conf": "media", "origem": "machines-bucket" },
   "70b0e172-c77b-42d6-91e4-c42df4a7abe5": { "nome": "Boom Lift Tracked Crawler 65ft STR", "img": "boomlift.png", "conf": "media", "origem": "machines-bucket" },
   "9ffa0839-5f2c-408f-9cc4-f3b6ade8bbb7": { "nome": "Forklift Hook", "img": "forklift.png", "conf": "media", "origem": "machines-bucket" },
-  "96488dc0-8e5c-4cfe-a938-add32e273691": { "nome": "Self Dumping Hopper", "img": "trash-hopper.png", "conf": "alta", "origem": "machines-bucket" }
+  "96488dc0-8e5c-4cfe-a938-add32e273691": { "nome": "Self Dumping Hopper", "img": "trash-hopper.png", "conf": "alta", "origem": "machines-bucket" },
+  "a742413c-59ea-435f-84a1-00a10753cf4c": { "nome": "Fall Protection Safety Yoyo", "img": "yoyo-3m-nano-lok.jpg", "origem": "url", "url": "https://multimedia.3m.com/mws/media/1632685J/3m-dbi-sala-nano-lok-personal-srl-single-leg-web-3101252-rightside.jpg?width=1000" },
+  "f27af19b-bb1d-40c1-bbf8-349f0e0c50ca": { "nome": "Air Hose 50ft", "img": "air-hose-50ft.jpg", "origem": "url", "url": "https://www.lawsonproducts.com/cdn/shop/files/DV_ZoomOriginal_I_1690636.jpg?v=1742500163" },
+  "3a123567-8cd7-47fb-bd91-4992604fc447": { "nome": "Blow Out Kit", "img": "blow-out-kit.jpg", "origem": "url", "url": "https://media.tractorsupply.com/is/image/TractorSupplyCompany/2311934?wid=1000&hei=1000&qlt=90&fmt=jpeg" },
+  "0846e0b4-98f2-4a34-9a77-4f216f34d27b": { "nome": "Boom 60ft Fork 6K", "img": "telehandler-th1055.jpg", "origem": "url", "url": "https://s7d2.scene7.com/is/image/Caterpillar/CM20240826-0db83-1becf?$cc-pdp1$&fmt=pjpeg", "fundo": "sombra" },
+  "d5899a97-9170-4cc7-b204-716cbc452a0a": { "nome": "Breaker Small", "img": "breaker-cp0112.jpg", "origem": "url", "url": "https://www.zoro.com/static/cms/product/large/Crowder%20Supply%20Co%20LLC_CPxx0112xxPavingxxBreakerxx99d912.jpeg" },
+  "dd6b9378-2301-4958-b70c-1cba7f836e5c": { "nome": "Dingo Grapple 45in", "img": "dingo-grapple.jpg", "origem": "url", "url": "https://cdn.thetorocompany.com/api/assetstorage/623_a2a3d19d-850d-4207-ba32-3ba17b6481e3/Large" },
+  "70512e18-f3c6-4634-9470-9b507d3c176c": { "nome": "Dingo Power Rake", "img": "dingo-power-rake.jpg", "origem": "url", "url": "https://cdn.thetorocompany.com/api/assetstorage/623_09ca1b60-5adb-4126-b442-244506d55acc/Large" },
+  "6e15577f-edec-48e2-9733-855266cb97a7": { "nome": "Excavator Ripper 16-20-25 Ton", "img": "excavator-ripper.jpg", "origem": "url", "url": "https://s7d2.scene7.com/is/image/Caterpillar/C10082047?$cc-pdp1$&fmt=pjpeg", "fundo": "sombra" },
+  "929e88c6-a00d-44ca-abd5-52125522d483": { "nome": "Generator 7000", "img": "generator-gp8000e.jpg", "origem": "url", "url": "https://www.generac.com/globalassets/products/residential/portable-generators/products/8929/product_image_gp8000eportablehero_2024.jpg" },
+  "01046278-401c-45f8-9fdb-8d6885cd8e15": { "nome": "Hammer 20 Ton", "img": "hammer-h120.jpg", "origem": "url", "url": "https://s7d2.scene7.com/is/image/Caterpillar/CM20200406-60a77-a0c5a?$cc-pdp1$&fmt=pjpeg", "fundo": "sombra" },
+  "31d00163-0ec0-4b98-af8f-dd70a62cc973": { "nome": "Hammer 8 Ton", "img": "hammer-h80.jpg", "origem": "url", "url": "https://s7d2.scene7.com/is/image/Caterpillar/CM20190124-43325-36405?$cc-pdp1$&fmt=pjpeg", "fundo": "sombra" },
+  "f3d345b0-6c0e-4c1e-90e4-7277a2e68fa7": { "nome": "Landscape Rake", "img": "landscape-rake-lr116.jpg", "origem": "url", "url": "https://s7d2.scene7.com/is/image/Caterpillar/CM20160718-36373-40030?$cc-pdp1$&fmt=pjpeg", "fundo": "sombra" },
+  "5300726c-df0c-4461-98fe-6b902bd3354b": { "nome": "Mulcher 4 Ton (Excavator)", "img": "mulcher-hm210.jpg", "origem": "url", "url": "https://s7d2.scene7.com/is/image/Caterpillar/CM20170112-59378-21986?$cc-pdp1$&fmt=pjpeg", "fundo": "sombra" },
+  "d5b6a94f-e91e-47c8-a9de-57bca8873221": { "nome": "Mulcher (Skid Steer)", "img": "mulcher-hm215.jpg", "origem": "url", "url": "https://s7d2.scene7.com/is/image/Caterpillar/CM20151113-46337-58157?$cc-pdp1$&fmt=pjpeg", "fundo": "sombra" },
+  "8e346694-9ed7-4fd0-9947-14b658291166": { "nome": "Power Rake (Skid Steer)", "img": "power-rake-pr118.jpg", "origem": "url", "url": "https://s7d2.scene7.com/is/image/Caterpillar/CM20211014-f7930-2583d?$cc-pdp1$&fmt=pjpeg", "fundo": "sombra" },
+  "85c3f827-42b5-4adc-923c-db9c18ef1816": { "nome": "Trench Bucket", "img": "trench-bucket.jpg", "origem": "url", "url": "https://s7d2.scene7.com/is/image/Caterpillar/CM20181001-57599-07800?$cc-pdp1$&fmt=pjpeg", "fundo": "sombra" }
 }
