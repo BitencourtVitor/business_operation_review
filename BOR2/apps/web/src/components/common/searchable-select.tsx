@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
-import { Check, ChevronDown, Search } from "lucide-react"
+import { Check, ChevronDown, Plus, Search } from "lucide-react"
 import { useState } from "react"
 
 interface SearchableSelectProps {
@@ -18,6 +18,8 @@ interface SearchableSelectProps {
   iconOnly?: boolean
   /** Strips border/bg so the trigger can live inside a shared container (use with iconOnly). */
   inline?: boolean
+  /** Aceita o que foi digitado quando não está na lista (a tela decide onde guardar). */
+  onCreate?: (label: string) => void
 }
 
 export function SearchableSelect({
@@ -30,6 +32,7 @@ export function SearchableSelect({
   allLabel = "All",
   iconOnly = false,
   inline = false,
+  onCreate,
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState("")
@@ -116,7 +119,13 @@ export function SearchableSelect({
         </div>
         {/* Options */}
         <div className="max-h-[200px] overflow-y-auto p-1">
-          {filteredOptions.length === 0 ? (
+          {onCreate && search.trim() && !options.some(o => o.label.toLowerCase() === search.trim().toLowerCase()) && (
+            <button className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm text-primary transition-colors hover:bg-accent"
+              onClick={() => { onCreate(search.trim()); setOpen(false); setSearch("") }}>
+              <Plus className="h-3 w-3 shrink-0" /><span className="truncate">Add &quot;{search.trim()}&quot;</span>
+            </button>
+          )}
+          {filteredOptions.length === 0 ? (onCreate && search.trim() ? null :
             <p className="py-3 text-center text-xs text-muted-foreground">No results</p>
           ) : (
             filteredOptions.map((opt) => (

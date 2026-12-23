@@ -2,9 +2,9 @@
 
 import { useState } from "react"
 import { NumberField } from "@base-ui/react/number-field"
-import { Minus, Plus, X } from "lucide-react"
+import { Clock, Minus, Plus, X } from "lucide-react"
 import { Calendar } from "@/components/ui/calendar"
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupTextarea } from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
@@ -30,37 +30,82 @@ export function FieldInput({ icon: Icon, onChange, ...props }: { icon: React.Ele
   )
 }
 
+/** Texto de várias linhas com o mesmo ícone de prefixo dos outros campos, preso no alto. */
+export function FieldTextarea({ icon: Icon, onChange, ...props }: { icon: React.ElementType; onChange: (v: string) => void } & Omit<React.ComponentProps<"textarea">, "onChange">) {
+  return (
+    <InputGroup className="items-start">
+      <InputGroupAddon className="pt-2.5"><Icon /></InputGroupAddon>
+      <InputGroupTextarea {...props} className="pl-1.5" onChange={e => onChange(e.target.value)} />
+    </InputGroup>
+  )
+}
+
 const usDate = (iso: string) => { const [y, m, d] = iso.split("-"); return `${m}/${d}/${y}` }
 
-/** Campo de data: ícone do que a data é, calendário ao clicar, limpar dentro do campo. */
-export function DateInput({ icon: Icon, value, onChange, defaultOpen = false }: {
-  icon: React.ElementType; value: string | null; onChange: (v: string | null) => void; defaultOpen?: boolean
+/** Calendário que abre ao clicar na data; o gatilho mostra a data ou "Pick a date". */
+function DatePick({ value, onChange, defaultOpen = false, className }: {
+  value: string | null; onChange: (v: string | null) => void; defaultOpen?: boolean; className: string
 }) {
   const [open, setOpen] = useState(defaultOpen)
   const date = value ? new Date(`${value}T12:00:00`) : undefined
   return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger className={`h-full px-1.5 text-left text-sm tabular-nums outline-none ${className}`}>
+        {value ? usDate(value) : <span className="text-muted-foreground">Pick a date</span>}
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto p-0" positionerStyle={{ width: "auto" }}>
+        <Calendar
+          mode="single" selected={date} defaultMonth={date}
+          onSelect={d => {
+            if (!d) return
+            onChange(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)
+            setOpen(false)
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Campo de data: ícone do que a data é, calendário ao clicar, limpar dentro do campo. Com `time`, a hora vem
+ *  no mesmo campo, depois da data (data e hora são um dado só). */
+export function DateInput({ icon: Icon, value, onChange, defaultOpen = false, time, onTime }: {
+  icon: React.ElementType; value: string | null; onChange: (v: string | null) => void; defaultOpen?: boolean
+  time?: string; onTime?: (v: string) => void
+}) {
+  return (
     <InputGroup>
       <InputGroupAddon><Icon /></InputGroupAddon>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger className="h-full flex-1 px-1.5 text-left text-sm tabular-nums outline-none">
-          {value ? usDate(value) : <span className="text-muted-foreground">Pick a date</span>}
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto p-0" positionerStyle={{ width: "auto" }}>
-          <Calendar
-            mode="single" selected={date} defaultMonth={date}
-            onSelect={d => {
-              if (!d) return
-              onChange(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)
-              setOpen(false)
-            }}
-          />
-        </PopoverContent>
-      </Popover>
-      {value && (
+      <DatePick value={value} onChange={onChange} defaultOpen={defaultOpen} className="flex-1" />
+      {onTime && (
+        <>
+          <span className="h-4 w-px shrink-0 bg-border" />
+          <Clock className="ml-2 h-4 w-4 shrink-0 text-muted-foreground" />
+          <input type="time" aria-label="Time" value={time ?? ""} onChange={e => onTime(e.target.value)}
+            className="h-full w-20 shrink-0 bg-transparent px-1.5 text-sm tabular-nums outline-none [&::-webkit-calendar-picker-indicator]:hidden" />
+        </>
+      )}
+      {value && !onTime && (
         <InputGroupAddon align="inline-end">
           <InputGroupButton size="icon-xs" aria-label="Clear date" onClick={() => onChange(null)}><X /></InputGroupButton>
         </InputGroupAddon>
       )}
+    </InputGroup>
+  )
+}
+
+/** Nome e data num campo só (quem fez e quando): ícone da pessoa, nome, divisória, ícone da data, data. */
+export function NameDateInput({ icon: Icon, dateIcon: DateIcon, name, onName, date, onDate, placeholder = "Name" }: {
+  icon: React.ElementType; dateIcon: React.ElementType; name: string; onName: (v: string) => void
+  date: string | null; onDate: (v: string | null) => void; placeholder?: string
+}) {
+  return (
+    <InputGroup>
+      <InputGroupAddon><Icon /></InputGroupAddon>
+      <InputGroupInput value={name} onChange={e => onName(e.target.value)} placeholder={placeholder} />
+      <span className="h-4 w-px shrink-0 bg-border" />
+      <DateIcon className="ml-2 h-4 w-4 shrink-0 text-muted-foreground" />
+      <DatePick value={date} onChange={onDate} className="w-28 shrink-0" />
     </InputGroup>
   )
 }

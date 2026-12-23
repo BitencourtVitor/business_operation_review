@@ -1,10 +1,11 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Copy, Download } from "lucide-react"
+import { Copy, Download, Share2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { MODAL, MODAL_BODY, MODAL_FOOT, MODAL_HEAD } from "./block"
 import { EVENT_TYPES } from "../_lib/event-types"
 import { splitSite } from "./site-name"
 
@@ -78,13 +79,18 @@ export function EventShare({ info, onClose }: { info: ShareInfo; onClose: () => 
   }
   return (
     <Dialog open onOpenChange={o => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
-        <DialogHeader><DialogTitle>Share event</DialogTitle></DialogHeader>
-        {img ? <img src={img.url} alt="Event summary" className="w-full rounded-lg border" /> : <p className="text-sm text-muted-foreground">Drawing...</p>}
-        <div className="flex justify-end gap-2">
+      <DialogContent className={`${MODAL} sm:max-w-md`}>
+        <DialogHeader className={MODAL_HEAD}>
+          <Share2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <DialogTitle className="text-base">Share Event</DialogTitle>
+        </DialogHeader>
+        <div className={MODAL_BODY}>
+          {img ? <img src={img.url} alt="Event summary" className="w-full rounded-lg border" /> : <p className="text-sm text-muted-foreground">Drawing...</p>}
+        </div>
+        <DialogFooter className={MODAL_FOOT}>
           <a href={img?.url} download={nome} aria-disabled={!img}><Button variant="outline" disabled={!img}><Download className="h-4 w-4" /> Download</Button></a>
           <Button onClick={copiar} disabled={!img}><Copy className="h-4 w-4" /> Copy image</Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

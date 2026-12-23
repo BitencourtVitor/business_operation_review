@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Switch } from "@/components/ui/switch"
 import { Field, FieldInput } from "@/components/common/form-fields"
+import { MODAL, MODAL_BODY, MODAL_FOOT, MODAL_HEAD } from "./block"
 import { API_URL } from "@/lib/api"
 import { useAuthStore } from "@/store/auth.store"
 import { HoldButton } from "@/components/common/hold-button"
@@ -87,11 +88,12 @@ function TypeForm({ draft, onClose }: { draft: TypeDraft; onClose: () => void })
   const Icon = t.is_attachment ? Puzzle : Tractor
   return (
     <Dialog open onOpenChange={o => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Icon className="h-4 w-4 text-muted-foreground" />{t.id ? `Edit ${draft.nome}` : "New machine type"}</DialogTitle>
+      <DialogContent className={`${MODAL} sm:max-w-md`}>
+        <DialogHeader className={MODAL_HEAD}>
+          <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <DialogTitle className="min-w-0 text-base">{t.id ? `Edit ${draft.nome}` : "New Machine Type"}</DialogTitle>
         </DialogHeader>
-        <form id="type-form" className="grid gap-4" onSubmit={e => { e.preventDefault(); if (t.nome.trim()) save.mutate() }}>
+        <form id="type-form" className={`${MODAL_BODY} grid content-start gap-4`} onSubmit={e => { e.preventDefault(); if (t.nome.trim()) save.mutate() }}>
           <div className="flex items-center gap-4 rounded-lg border bg-muted/30 p-3">
             <span className="flex h-20 w-28 shrink-0 items-center justify-center rounded-md bg-background/60">
               {preview ? <img src={preview} alt="" className="max-h-full max-w-full object-contain" />
@@ -111,7 +113,7 @@ function TypeForm({ draft, onClose }: { draft: TypeDraft; onClose: () => void })
             <Switch checked={t.is_attachment} onCheckedChange={v => setT({ ...t, is_attachment: v })} />
           </label>
         </form>
-        <DialogFooter>
+        <DialogFooter className={MODAL_FOOT}>
           <Button variant="outline" onClick={onClose}><X className="h-4 w-4" /> Cancel</Button>
           <Button type="submit" form="type-form" disabled={!t.nome.trim() || save.isPending}><Save className="h-4 w-4" /> {save.isPending ? "Saving..." : "Save"}</Button>
         </DialogFooter>

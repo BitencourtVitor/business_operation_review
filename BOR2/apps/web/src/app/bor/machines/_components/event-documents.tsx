@@ -8,7 +8,9 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { HoldButton } from "@/components/common/hold-button"
+import { MODAL, MODAL_HEAD } from "./block"
 import { API_URL } from "@/lib/api"
+import { getPdfjs } from "@/lib/pdf-schedule-parser"
 import { useAuthStore } from "@/store/auth.store"
 
 export type EventFile = { name: string; path: string; size: number }
@@ -46,23 +48,49 @@ export function FileViewer({ file, onClose }: { file: { name: string; path: stri
   const pdf = data?.type.includes("pdf"), img = data?.type.startsWith("image/")
   return (
     <Dialog open onOpenChange={o => !o && onClose()}>
-      <DialogContent className="flex h-[85vh] flex-col sm:max-w-4xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 pr-8">
-            <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 break-words">{file.name}</span>
-            {data && <a href={data.url} download={file.name} className={buttonVariants({ size: "sm", variant: "outline" })}><Download className="h-4 w-4" /> Download</a>}
-          </DialogTitle>
+      <DialogContent className={`${MODAL} h-[85dvh] sm:max-w-4xl`}>
+        <DialogHeader className={MODAL_HEAD}>
+          <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <DialogTitle className="min-w-0 flex-1 break-words text-base">{file.name}</DialogTitle>
+          {data && <a href={data.url} download={file.name} className={buttonVariants({ size: "sm", variant: "outline" })}><Download className="h-4 w-4" /> Download</a>}
         </DialogHeader>
-        <div className="min-h-0 flex-1 overflow-auto rounded-lg border bg-muted/30">
+        <div className="min-h-0 flex-1 overflow-auto bg-muted/30">
           {isLoading && <p className="p-4 text-sm text-muted-foreground">Loading...</p>}
-          {pdf && <iframe src={data!.url} title={file.name} className="h-full w-full" />}
+          {pdf && <PdfPages url={data!.url} />}
           {img && <img src={data!.url} alt={file.name} className="mx-auto max-h-full object-contain" />}
           {data && !pdf && !img && <p className="p-4 text-sm text-muted-foreground">No preview for this file type. Use Download.</p>}
         </div>
       </DialogContent>
     </Dialog>
   )
+}
+
+// Só as páginas, sem a barra do visualizador do navegador: o arquivo é o documento, não um leitor.
+function PdfPages({ url }: { url: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let off = false
+    ;(async () => {
+      const lib = await getPdfjs()
+      const doc = await lib.getDocument({ url, standardFontDataUrl: "/pdfjs/standard_fonts/", cMapUrl: "/pdfjs/cmaps/", cMapPacked: true }).promise
+      const el = box.current
+      if (!el || off) return
+      el.replaceChildren()
+      for (let i = 1; i <= doc.numPages && !off; i++) {
+        const page = await doc.getPage(i)
+        const base = page.getViewport({ scale: 1 })
+        const vp = page.getViewport({ scale: (el.clientWidth / base.width) * devicePixelRatio })
+        const canvas = document.createElement("canvas")
+        canvas.width = vp.width
+        canvas.height = vp.height
+        canvas.className = "w-full rounded-sm bg-white shadow-sm"
+        el.append(canvas)
+        await page.render({ canvas, viewport: vp }).promise
+      }
+    })().catch(() => box.current && (box.current.textContent = "Could not open this PDF. Use Download."))
+    return () => { off = true }
+  }, [url])
+  return <div ref={box} className="grid gap-3 p-3 text-sm text-muted-foreground" />
 }
 
 function FileRow({ name, size, onOpen, onRemove }: { name: string; size?: number; onOpen?: () => void; onRemove: () => void }) {
@@ -80,15 +108,24 @@ function FileRow({ name, size, onOpen, onRemove }: { name: string; size?: number
   )
 }
 
+// Área de anexo no padrão do BOR (o mesmo do WEX): solta o arquivo ou clica para escolher.
 export function PickFiles({ label, onPick, busy }: { label: string; onPick: (files: File[]) => void; busy?: boolean }) {
   const ref = useRef<HTMLInputElement>(null)
+  const [drag, setDrag] = useState(false)
   return (
-    <>
+    <div role="button" tabIndex={0} aria-disabled={busy}
+      onClick={() => !busy && ref.current?.click()}
+      onKeyDown={e => { if ((e.key === "Enter" || e.key === " ") && !busy) { e.preventDefault(); ref.current?.click() } }}
+      onDrop={e => { e.preventDefault(); setDrag(false); if (!busy && e.dataTransfer.files.length) onPick([...e.dataTransfer.files]) }}
+      onDragOver={e => { e.preventDefault(); setDrag(true) }}
+      onDragLeave={() => setDrag(false)}
+      className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed py-4 text-center transition-colors select-none ${
+        drag ? "border-primary/60 bg-primary/5" : "border-border/60 hover:border-border hover:bg-muted/30"} ${busy ? "pointer-events-none opacity-60" : ""}`}>
       <input ref={ref} type="file" multiple hidden onChange={e => { onPick([...(e.target.files ?? [])]); e.target.value = "" }} />
-      <Button type="button" size="sm" variant="outline" className="w-fit" disabled={busy} onClick={() => ref.current?.click()}>
-        <Upload className="h-4 w-4" /> {busy ? "Uploading..." : label}
-      </Button>
-    </>
+      <Upload className="h-5 w-5 text-muted-foreground/50" />
+      <p className="text-xs font-medium text-muted-foreground">{busy ? "Uploading..." : label}</p>
+      <p className="text-[11px] text-muted-foreground/60">Drag & drop or click to select</p>
+    </div>
   )
 }
 
@@ -176,7 +213,7 @@ export function EventDocuments({ eventId, pending, setPending, onCount }: { even
   }
   return (
     <div className="grid gap-1.5 sm:col-span-2">
-      <p className="flex items-center gap-1.5 text-sm font-medium"><Paperclip className="h-4 w-4 text-muted-foreground" /> Documents</p>
+      <p className="flex items-center gap-1.5 text-xs font-medium"><Paperclip className="h-3.5 w-3.5 text-muted-foreground" /> Documents</p>
       <div className="grid gap-1">
         {data.map(f => <FileRow key={f.path} name={f.name} size={f.size} onOpen={() => setView(f)} onRemove={() => apagar(f)} />)}
         {pending.map((f, i) => <FileRow key={i} name={f.name} size={f.size} onRemove={() => setPending(pending.filter((_, j) => j !== i))} />)}

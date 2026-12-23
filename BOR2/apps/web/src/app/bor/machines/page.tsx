@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   CalendarClock, CalendarDays, FileBarChart, Info, PanelLeftClose, PanelLeftOpen, ListFilter, Map as MapIcon, Puzzle, MapPin, Pencil, Plus, Search, Tractor, Warehouse, X,
@@ -142,13 +142,14 @@ export default function MachinesPage() {
         options={[{ value: "", label: "All types" }, ...[...new Map(data.machines.map(m => [m.machineType.id, m.machineType.name]))].map(([value, label]) => ({ value, label }))]} />
     </>
   )
-  // Métricas numa linha só, sem quebrar (MA-21): dividem a largura e, sem espaço, rolam de lado.
+  // Métricas numa linha só, sem quebrar nem rolar (MA-21): cada uma leva a mesma fração da largura da tela,
+  // e o rótulo encurta com reticências quando a tela aperta.
   const kpiRow = (float: boolean) => (
-    <div className={`flex shrink-0 gap-2 overflow-x-auto ${float ? "pointer-events-none" : ""}`}>
+    <div className={`flex shrink-0 gap-1.5 lg:gap-2 ${float ? "pointer-events-none" : ""}`}>
       {kpis.map(k => (
         <button key={k.label} type="button" disabled={k.value === 0} onClick={k.pick} aria-pressed={k.on}
-          className={`${float ? `${FLOAT} pointer-events-auto` : `rounded-xl border ${GLASS}`} min-w-28 flex-1 px-3 py-1.5 text-left transition-colors enabled:hover:bg-muted disabled:opacity-45 ${k.on ? "border-primary ring-1 ring-primary" : ""}`}>
-          <p className="flex items-center gap-1.5 text-[11px] whitespace-nowrap text-muted-foreground">{k.dot && <span className={`h-2 w-2 rounded-full ${k.dot}`} />}{k.label}</p>
+          className={`${float ? `${FLOAT} pointer-events-auto` : `rounded-xl border ${GLASS}`} min-w-0 flex-1 basis-0 px-2 py-1.5 text-left lg:px-3 transition-colors enabled:hover:bg-muted disabled:opacity-45 ${k.on ? "border-primary ring-1 ring-primary" : ""}`}>
+          <p className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">{k.dot && <span className={`h-2 w-2 shrink-0 rounded-full ${k.dot}`} />}<span className="truncate">{k.label}</span></p>
           <p className="text-lg leading-tight font-semibold tabular-nums">{k.value}</p>
         </button>
       ))}
@@ -184,7 +185,7 @@ export default function MachinesPage() {
       {/* Duas sidebars: a do BOR por fora e esta, das máquinas, por dentro do conteúdo. */}
       <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row sm:gap-4">
       <nav aria-label="Machine Management"
-        className={`flex shrink-0 gap-1 overflow-hidden rounded-xl border ${GLASS} p-1.5 max-sm:overflow-x-auto sm:flex-col sm:p-2 sm:transition-[width] sm:duration-200 sm:ease-out ${navOpen ? "sm:w-44" : "sm:w-[3.25rem]"}`}>
+        className={`flex shrink-0 gap-1 overflow-hidden rounded-xl border bg-card/40 p-1.5 max-sm:overflow-x-auto sm:flex-col sm:p-2 sm:transition-[width] sm:duration-200 sm:ease-out ${navOpen ? "sm:w-44" : "sm:w-[3.25rem]"}`}>
         {SECOES.map(s => ({ ...s, on: view === s.id, act: () => setView(s.id) })).map(s => (
           <button key={s.id} type="button" onClick={s.act} aria-current={s.on ? "page" : undefined} title={navOpen ? undefined : s.label}
             className={`flex h-9 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-sm whitespace-nowrap transition-colors hover:bg-muted ${s.on ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground"}`}>
@@ -223,10 +224,8 @@ export default function MachinesPage() {
                   // Custo estimado da alocação em aberto nesta obra, calculado pela API.
                   const cost = data.periods.find(p => p.machineId === m.id && p.siteId === site && p.kind === "allocation" && !p.actualEnd && p.status !== "scheduled")?.cost
                   return (
-                    <div key={m.id} className="flex items-center gap-1">
-                      <div className="grid min-w-0 flex-1"><MachineRow m={m} onOpen={() => setOpen(m)} /></div>
-                      {cost ? <span className="shrink-0 pr-2 text-xs font-medium tabular-nums" title="Estimated cost so far">{money(cost)}</span> : null}
-                    </div>
+                    <MachineRow key={m.id} m={m} onOpen={() => setOpen(m)}
+                      aside={cost ? <span className="shrink-0 text-xs font-medium tabular-nums" title="Estimated cost so far">{money(cost)}</span> : null} />
                   )
                 })}
                 {upcoming.length > 0 && <p className="px-2 pt-2 text-xs font-medium text-muted-foreground">Coming up</p>}
@@ -377,7 +376,7 @@ export default function MachinesPage() {
   )
 }
 
-function MachineRow({ m, site, on, onOpen }: { m: Machine; site?: string; on?: boolean; onOpen: () => void }) {
+function MachineRow({ m, site, on, onOpen, aside }: { m: Machine; site?: string; on?: boolean; onOpen: () => void; aside?: ReactNode }) {
   const st = STATUS[m.currentStatus]
   return (
     <button type="button" onClick={onOpen} aria-pressed={on}
@@ -392,6 +391,7 @@ function MachineRow({ m, site, on, onOpen }: { m: Machine; site?: string; on?: b
           </span>
         )}
       </span>
+      {aside}
     </button>
   )
 }
