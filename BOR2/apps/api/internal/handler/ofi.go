@@ -455,14 +455,13 @@ func (h *OFIHandler) Calculate(c *fiber.Ctx) error {
 		Cliente      string
 		Storage      bool
 		QBTime       bool
-		BuilderTrend bool
 	}
 	// Framing only. HVAC obras live in the same table but have no rows in
 	// forecast_builderlog, forecast_contract_steps or forecast_machines, so every
 	// component scores zero and they only drag the month's average down.
 	obraRows, err := tx.Query(ctx, `
 		SELECT id, COALESCE(cliente,''), COALESCE(storage,false),
-		       COALESCE(qb_time,false), COALESCE(buildertrend,false)
+		       COALESCE(qb_time,false)
 		FROM forecast_core
 		WHERE company = 'framing'
 		  AND previous_start_date >= $1 AND previous_start_date <= $2`, startOfMonth, endOfMonth)
@@ -472,7 +471,7 @@ func (h *OFIHandler) Calculate(c *fiber.Ctx) error {
 	var obras []obra
 	for obraRows.Next() {
 		var o obra
-		if err := obraRows.Scan(&o.ID, &o.Cliente, &o.Storage, &o.QBTime, &o.BuilderTrend); err != nil {
+		if err := obraRows.Scan(&o.ID, &o.Cliente, &o.Storage, &o.QBTime); err != nil {
 			obraRows.Close()
 			return ofiInternalErr(c, "scan planning obra", err)
 		}
@@ -508,20 +507,14 @@ func (h *OFIHandler) Calculate(c *fiber.Ctx) error {
 			return ofiInternalErr(c, "calculate contract score", err)
 		}
 
+		// Buildertrend saiu do Forecast (F-48): sistemas = Storage + QB Time.
 		sScore := 0.0
 		if o.Storage {
-			sScore += 0.333
+			sScore += 0.5
 		}
 		if o.QBTime {
-			sScore += 0.333
+			sScore += 0.5
 		}
-		if o.BuilderTrend {
-			sScore += 0.334
-		}
-		if sScore > 1.0 {
-			sScore = 1.0
-		}
-		sScore = round2(sScore)
 		total := round2(blScore + mScore + cScore + sScore)
 
 		if _, err = tx.Exec(ctx, `

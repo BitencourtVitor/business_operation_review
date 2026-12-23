@@ -51,7 +51,6 @@ const ASPECTS = [
   { key: "builderlog",   label: "BuilderLog",   short: "BL" },
   { key: "machines",     label: "Machines",     short: "MC" },
   { key: "contract",     label: "Contract",     short: "CT" },
-  { key: "buildertrend", label: "Buildertrend", short: "BT" },
   { key: "storage",      label: "Storage",      short: "ST" },
   { key: "qbTime",       label: "QBTime",       short: "QB" },
 ] as const
@@ -83,7 +82,6 @@ function projectAspects(p: ForecastProject): Record<AspectKey, boolean> {
     builderlog:   blCats.length ? blCats.every(d => isTruthy(d.status)) : false,
     machines:     isPrivate || (p.machines?.length ? p.machines.every(m => isMachineOk(m.status)) : false),
     contract:     p.contractSteps?.length ? p.contractSteps.every(s => isTruthy(s.status)) : false,
-    buildertrend: !!p.buildertrend,
     storage:      !!p.storage,
     qbTime:       !!p.qbTime,
   }
@@ -150,7 +148,7 @@ export default function ForecastMetricsPage() {
           label: `${MONTH_NAMES[m - 1]} ${y}`,
           short: MONTH_NAMES[m - 1].slice(0, 3),
           projects: [],
-          done: { builderlog: 0, machines: 0, contract: 0, buildertrend: 0, storage: 0, qbTime: 0 },
+          done: { builderlog: 0, machines: 0, contract: 0, storage: 0, qbTime: 0 },
           avgCompletion: 0,
         }
       }

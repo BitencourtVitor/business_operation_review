@@ -361,7 +361,7 @@ export default function OFIPage() {
     {
       key: "systems", label: "Systems", color: "#8b5cf6", max: 1,
       icon: <Layers className="h-3.5 w-3.5" />,
-      tip:  "Systems readiness: Storage, QBTime and BuilderTrend (max 1).",
+      tip:  "Systems readiness: Storage and QBTime (max 1).",
     },
   ]
 
@@ -633,7 +633,7 @@ export default function OFIPage() {
                     <SortableHead
                       label="SY"        sortKey="systemsScore"
                       current={sortKey} dir={sortDir} onSort={handleSort}
-                      center tip="Systems: Storage, QBTime & BuilderTrend (max 1)"
+                      center tip="Systems: Storage & QBTime (max 1)"
                     />
                   </TableRow>
                 </TableHeader>

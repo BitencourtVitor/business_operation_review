@@ -65,7 +65,6 @@ function getCompletionPct(p: ForecastProject): number {
   const bl = (p.builderlog ?? []).filter(d => d.document !== ON_BUILDERLOG)
   if (bl.length)               { total += bl.length;               done += bl.filter(d => isTruthy(d.status)).length }
   if (p.permit?.length)        { total += p.permit.length;        done += p.permit.filter(s => isTruthy(s.status)).length }
-  total++; if (p.buildertrend) done++
   total++; if (p.qbTime)       done++
   total++; if (p.storage)      done++
   if (p.machines?.length)      { total += p.machines.length;      done += p.machines.filter(m => isTruthy(m.status)).length }
@@ -392,17 +391,6 @@ export function ForecastProjectSheet({ project: p, open, onClose, dateMode }: Fo
           <section>
             <SectionLabel>Integrations</SectionLabel>
             <div className="flex flex-col gap-2">
-
-              <CheckRow done={!!p.buildertrend}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/images/icon_buildertrend.png"      alt="" className="h-5 w-5 shrink-0 object-contain dark:hidden" />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/images/icon_buildertrend_dark.png" alt="" className="hidden h-5 w-5 shrink-0 object-contain dark:block" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">BuilderTrend</p>
-                  <p className="text-xs text-muted-foreground">Project management &amp; scheduling</p>
-                </div>
-              </CheckRow>
 
               <CheckRow done={!!p.qbTime}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}

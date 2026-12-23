@@ -62,16 +62,7 @@ const TABS: { key: ViewTab; label: string; icon: React.ReactNode }[] = [
 // HVAC saiu daqui de propósito: deixou de ser marcação e virou consequência do
 // vínculo entre empresas na mesma obra física (forecast_sites). Quem edita isso
 // agora é o cadastro da obra, não um checkbox por projeto.
-const TOGGLES: { key: "buildertrend" | "storage" | "qbTime" | "hasOrders"; label: string; desc: string; icon: React.ReactNode }[] = [
-  {
-    key: "buildertrend", label: "Buildertrend", desc: "Project tracked in Buildertrend",
-    icon: (
-      <>
-        <img src="/images/icon_buildertrend.png"      alt="" className="h-4 w-4 object-contain dark:hidden" />
-        <img src="/images/icon_buildertrend_dark.png" alt="" className="hidden h-4 w-4 object-contain dark:block" />
-      </>
-    ),
-  },
+const TOGGLES: { key: "storage" | "qbTime" | "hasOrders"; label: string; desc: string; icon: React.ReactNode }[] = [
   {
     key: "storage", label: "Storage", desc: "Storage unit required on site",
     icon: <Package className="h-4 w-4 text-muted-foreground" />,
