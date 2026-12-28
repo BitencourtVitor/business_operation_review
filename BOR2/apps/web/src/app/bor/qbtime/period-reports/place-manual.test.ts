@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test"
+import { describe, expect, it } from "vitest"
 
 import type { PeriodBlock } from "@/services/qbtime-period-report.service"
 import { placeManualBlocks } from "./place-manual"

@@ -456,15 +456,23 @@ func (h *OFIHandler) Calculate(c *fiber.Ctx) error {
 		Storage      bool
 		QBTime       bool
 	}
+	execStart := fmt.Sprintf("%04d-%02d-01", execYear, execMonth)
+	execEnd := time.Date(execYear, time.Month(execMonth+1), 0, 0, 0, 0, 0, location).Format("2006-01-02")
 	// Framing only. HVAC obras live in the same table but have no rows in
 	// forecast_builderlog, forecast_contract_steps or forecast_machines, so every
 	// component scores zero and they only drag the month's average down.
+	// OFI-6: obra cadastrada e iniciada no mesmo mês nunca cai na foto do dia 1º;
+	// entra na nota do mês seguinte, que mede o preparo feito naquele mês.
 	obraRows, err := tx.Query(ctx, `
 		SELECT id, COALESCE(cliente,''), COALESCE(storage,false),
 		       COALESCE(qb_time,false)
 		FROM forecast_core
 		WHERE company = 'framing'
-		  AND previous_start_date >= $1 AND previous_start_date <= $2`, startOfMonth, endOfMonth)
+		  AND ((previous_start_date >= $1 AND previous_start_date <= $2)
+		    OR (previous_start_date >= $3 AND previous_start_date <= $4
+		        AND (create_datetime AT TIME ZONE 'America/Sao_Paulo')::date >= $3::date
+		        AND (create_datetime AT TIME ZONE 'America/Sao_Paulo')::date <= $4::date))`,
+		startOfMonth, endOfMonth, execStart, execEnd)
 	if err != nil {
 		return ofiInternalErr(c, "load obras for planning", err)
 	}

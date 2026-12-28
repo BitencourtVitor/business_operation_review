@@ -1,36 +1,26 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
-
-// Stand-in for the API round-trip. The store writes are local for now, so
-// without this every save would settle in the same tick and the per-item
-// state would never be visible. Delete this once the mutations hit the API —
-// the rest of the hook works unchanged against a real promise.
-const SIMULATED_LATENCY_MS = 500
+import { useCallback, useRef, useState } from "react"
 
 export type SaveState = "idle" | "saving" | "saved"
 
 /**
  * Per-item optimistic save. The value lands immediately and that item alone
- * shows a pending state while it settles — everything else stays interactive,
- * and a second save on the same item supersedes the first.
+ * shows a pending state until the API answers. "Saved" only shows when the
+ * write was accepted; a failed write goes back to idle (the store has already
+ * warned and reloaded). A second save on the same item supersedes the first.
  */
 export function useAsyncSave() {
   const [states, setStates] = useState<Record<string, SaveState>>({})
-  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+  const seqs = useRef<Record<string, number>>({})
 
-  useEffect(() => {
-    const pending = timers.current
-    return () => { Object.values(pending).forEach(clearTimeout) }
-  }, [])
-
-  const save = useCallback((key: string, apply: () => void) => {
-    apply()
+  const save = useCallback((key: string, apply: () => void | Promise<boolean>) => {
+    const seq = (seqs.current[key] = (seqs.current[key] ?? 0) + 1)
     setStates(s => ({ ...s, [key]: "saving" }))
-    clearTimeout(timers.current[key])
-    timers.current[key] = setTimeout(() => {
-      setStates(s => ({ ...s, [key]: "saved" }))
-    }, SIMULATED_LATENCY_MS)
+    void Promise.resolve(apply()).then(ok => {
+      if (seqs.current[key] !== seq) return
+      setStates(s => ({ ...s, [key]: ok === false ? "idle" : "saved" }))
+    })
   }, [])
 
   const stateOf = useCallback((key: string): SaveState => states[key] ?? "idle", [states])
