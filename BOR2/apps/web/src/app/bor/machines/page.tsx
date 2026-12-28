@@ -3,14 +3,13 @@
 import { useMemo, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
-  CalendarClock, CalendarDays, FileBarChart, Info, PanelLeftClose, PanelLeftOpen, ListFilter, Map as MapIcon, Puzzle, MapPin, Pencil, Plus, Search, Tractor, Warehouse, X,
+  CalendarClock, CalendarDays, FileBarChart, PanelLeftClose, PanelLeftOpen, ListFilter, Map as MapIcon, Puzzle, MapPin, Pencil, Plus, Search, Tractor, Warehouse, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageSkeleton } from "@/components/common/page-skeleton"
 import { FieldInput, IconSelect } from "@/components/common/form-fields"
 import { machinesService, type Machine, type MachineStatus } from "@/services/machines.service"
 import { MachinesMap, type SitePin } from "./_components/machines-map"
-import { MachineCalendar } from "./_components/machine-calendar"
 import { ReportsSection } from "./_components/reports-section"
 import { Block, FilterBar, GLASS, HEADER_TABS } from "./_components/block"
 import { MachineDialog } from "./_components/machine-dialog"
@@ -32,6 +31,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import type { MachineEvent, SiteRow } from "@/services/machines.service"
 import { EventForm } from "./_components/event-form"
 import { Tip } from "./_components/tip"
+import { FleetCalendar, FleetLegend } from "./_components/fleet-calendar"
 import { money, statusOf } from "./_lib/status"
 
 // Machine Management: o Premium Machines dentro do BOR (migração decidida em 18/12/2026, ver
@@ -71,8 +71,6 @@ export default function MachinesPage() {
   const [type, setType] = useState("")
   const [query, setQuery] = useState("")
   const [month, setMonth] = useState(() => new Date())
-  const [calId, setCalId] = useState<string | null>(null)
-  const [day, setDay] = useState<string | null>(null)
   const [typeEdit, setTypeEdit] = useState<TypeDraft | null>(null)
   const [navOpen, setNavOpen] = useState(true)
   const [mTab, setMTab] = useState<"units" | "types">("units")
@@ -133,7 +131,6 @@ export default function MachinesPage() {
   const atSite = site ? data.machines.filter(m => m.currentSiteId === site) : []
   const upcoming = site ? data.periods.filter(p => p.siteId === site && p.kind === "allocation" && p.status === "scheduled").sort((a, b) => a.start.localeCompare(b.start)) : []
   const byId = new Map(data.machines.map(m => [m.id, m]))
-  const calMachine = (calId ? byId.get(calId) : undefined) ?? machines[0]
   // A busca é a do topo (MA-20); aqui ficam status e tipo, lado a lado.
   const filters = (
     <>
@@ -270,26 +267,13 @@ export default function MachinesPage() {
         </div>
       )}
 
+      {/* Calendário da frota: o mês em grade, com a quantidade de máquinas por situação em cada dia.
+          Os filtros de status e tipo (e a busca do topo) decidem quais máquinas entram na conta. */}
       {view === "calendar" && (
-        <div className="grid min-h-0 flex-1 gap-4 max-lg:overflow-y-auto max-sm:flex-none max-sm:overflow-visible lg:grid-cols-[22rem_minmax(0,1fr)]">
-          <Block icon={Tractor} title="Machines" count={machines.length} className="max-lg:max-h-96">
-            <FilterBar>{filters}</FilterBar>
-            <div className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto p-2">
-              {machines.length === 0 && <p className="px-2 py-1.5 text-sm text-muted-foreground">No machine matches.</p>}
-              {machines.map(m => (
-                <MachineRow key={m.id} m={m} site={sites.get(m.currentSiteId ?? "")?.title ?? ""} on={m.id === calMachine?.id} onOpen={() => { setCalId(m.id); setDay(null) }} />
-              ))}
-            </div>
-          </Block>
-          {calMachine ? (
-            <Block icon={CalendarDays} title={<>{calMachine.unitNumber} <span className="font-normal text-muted-foreground">{calMachine.machineType.name}</span></>}
-              actions={<Button size="sm" variant="outline" onClick={() => setOpen(calMachine)}><Info className="h-3.5 w-3.5" /> Details</Button>}>
-              <MachineCalendar machine={calMachine} periods={data.periods} sites={sites} month={month} setMonth={setMonth} day={day} setDay={setDay} />
-            </Block>
-          ) : (
-            <Block icon={CalendarDays} title="Calendar"><p className="p-4 text-sm text-muted-foreground">Choose a machine to see its calendar.</p></Block>
-          )}
-        </div>
+        <Block icon={CalendarDays} title="Calendar" count={machines.length} className="min-h-0 flex-1 max-sm:min-h-[80vh] max-sm:flex-none">
+          <FilterBar>{filters}<FleetLegend /></FilterBar>
+          <FleetCalendar machines={machines} periods={data.periods} sites={sites} month={month} setMonth={setMonth} onOpen={setOpen} />
+        </Block>
       )}
 
       {view === "machines" && (
