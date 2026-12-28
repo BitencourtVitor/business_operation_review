@@ -143,9 +143,9 @@ export default function MachinesPage() {
     </>
   )
   // Métricas numa linha só, sem quebrar nem rolar (MA-21): cada uma leva a mesma fração da largura da tela,
-  // e o rótulo encurta com reticências quando a tela aperta.
+  // e o rótulo encurta com reticências quando a tela aperta. No celular, duas linhas (MA-52).
   const kpiRow = (float: boolean) => (
-    <div className={`flex shrink-0 gap-1.5 lg:gap-2 ${float ? "pointer-events-none" : ""}`}>
+    <div className={`grid shrink-0 grid-cols-4 gap-1.5 sm:flex lg:gap-2 ${float ? "pointer-events-none" : ""}`}>
       {kpis.map(k => (
         <button key={k.label} type="button" disabled={k.value === 0} onClick={k.pick} aria-pressed={k.on}
           className={`${float ? `${FLOAT} pointer-events-auto` : `rounded-xl border ${GLASS}`} min-w-0 flex-1 basis-0 px-2 py-1.5 text-left lg:px-3 transition-colors enabled:hover:bg-muted disabled:opacity-45 ${k.on ? "border-primary ring-1 ring-primary" : ""}`}>

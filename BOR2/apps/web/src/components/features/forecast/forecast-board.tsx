@@ -9,8 +9,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useForecast } from "@/hooks/use-forecast"
 import type { ForecastDisplayStatus, ForecastProject } from "@bor2/shared"
 import { getForecastDisplayStatus, ON_BUILDERLOG } from "@bor2/shared"
-import { ArrowDown, ArrowUp, Building2, Calendar, CalendarDays, FileText, Flag, MapPin, Package, SlidersHorizontal, TrendingUp, Truck, X } from "lucide-react"
+import { ArrowDown, ArrowUp, Building2, Calendar, CalendarDays, FileText, Flag, MapPin, Package, Search, SlidersHorizontal, TrendingUp, Truck, X } from "lucide-react"
 import { useMemo, useState } from "react"
+import { IconInput } from "@/components/common/icon-input"
+import { buscarObras } from "@/lib/busca-de-obra"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
 
@@ -371,6 +373,7 @@ export function ForecastBoard({ title, metricsHref }: {
   const [location, setLocation] = useState<string[]>([])
   const [type, setType]         = useState<"all" | "building" | "lot">("all")
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc")
+  const [search, setSearch]     = useState("")
 
   const { data: projects, isLoading } = useForecast({
     year: year === "all" ? undefined : year,
@@ -423,7 +426,14 @@ export function ForecastBoard({ title, metricsHref }: {
 
     const hasOnly = Object.entries(status).find(([, v]) => v === "only")?.[0] as ForecastDisplayStatus | undefined
 
+    // Busca livre (F-50): a obra no formato do BuilderLog; o resto dos filtros vale por cima.
+    const achadas = new Set(buscarObras(projects.map(p => ({
+      p, name: p.name, client: p.cliente, community: p.jobSite, code: "", unit: p.loteBld, address: p.address,
+      tags: [p.type, p.team, p.status].filter(Boolean),
+    })), search).obras.map(o => o.p))
+
     const filtered = projects.filter((p) => {
+      if (!achadas.has(p)) return false
       const pm = getProjectMonth(p, dateMode)
       if (year !== "all" && pm.year !== year) return false
       if (month !== "all" && pm.month !== month) return false
@@ -478,7 +488,7 @@ export function ForecastBoard({ title, metricsHref }: {
       })
 
     return { grouped, metrics: m }
-  }, [projects, year, month, dateMode, status, integ, client, location, type, sortOrder])
+  }, [projects, year, month, dateMode, status, integ, client, location, type, sortOrder, search])
 
   if (isLoading) return <ForecastSkeleton />
 
@@ -573,6 +583,14 @@ export function ForecastBoard({ title, metricsHref }: {
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Search */}
+          <div className="col-span-2 flex flex-col gap-1 sm:col-auto">
+            <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Search</span>
+            <IconInput startIcon={Search} endIcon={search ? X : undefined} onEndIconClick={() => setSearch("")}
+              value={search} onChange={e => setSearch(e.target.value)} placeholder="Jobsite, lot, address..."
+              className="h-8 sm:w-56" />
           </div>
 
           {/* Filters */}
