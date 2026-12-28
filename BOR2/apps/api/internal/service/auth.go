@@ -1,15 +1,11 @@
 package service
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
-	"net/http"
-	"os"
 	"time"
 
 	"github.com/bitencourtVitor/bor2-api/internal/domain"
@@ -159,15 +155,6 @@ func generateTempPassword(length int) (string, error) {
 }
 
 func sendPasswordEmail(to, name, tempPass string) error {
-	apiKey := os.Getenv("BREVO_API_KEY")
-	senderEmail := os.Getenv("GMAIL_USER")
-	if apiKey == "" {
-		return fmt.Errorf("BREVO_API_KEY not set")
-	}
-	if senderEmail == "" {
-		return fmt.Errorf("GMAIL_USER not set")
-	}
-
 	htmlBody := fmt.Sprintf(`<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -201,32 +188,14 @@ func sendPasswordEmail(to, name, tempPass string) error {
 </body>
 </html>`, name, tempPass)
 
-	payload, err := json.Marshal(map[string]any{
-		"sender":      map[string]string{"name": "Premium Group", "email": senderEmail},
-		"to":          []map[string]string{{"email": to, "name": name}},
-		"subject":     "BOR2 — Temporary Password",
-		"htmlContent": htmlBody,
+	// Mesmo envio de todos os outros e-mails do BOR (API do Gmail). O Brevo, usado aqui até
+	// 28/12/2026, passou a recusar a chave (401) e o "esqueci a senha" parou de chegar.
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_, err := NewGmailAPISenderFromEnv().Send(ctx, EmailMessage{
+		To: []string{to}, Subject: "BOR — Temporary Password",
+		Text: fmt.Sprintf("Hi %s,\n\nYour password has been reset. Temporary password: %s\n\nAfter signing in, you will be prompted to create a new permanent password.", name, tempPass),
+		HTML: htmlBody,
 	})
-	if err != nil {
-		return fmt.Errorf("marshal payload: %w", err)
-	}
-
-	req, err := http.NewRequest(http.MethodPost, "https://api.brevo.com/v3/smtp/email", bytes.NewReader(payload))
-	if err != nil {
-		return fmt.Errorf("build request: %w", err)
-	}
-	req.Header.Set("api-key", apiKey)
-	req.Header.Set("Content-Type", "application/json")
-
-	client := &http.Client{Timeout: 15 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return fmt.Errorf("brevo request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 300 {
-		return fmt.Errorf("brevo returned status %d", resp.StatusCode)
-	}
-	return nil
+	return err
 }

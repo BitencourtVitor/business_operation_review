@@ -19,12 +19,13 @@ func atHour(day string, hour int) evMod {
 
 var reportNow = at("2026-03-01")
 
-// Manutenção corretiva retroativa de 7 dias dentro da alocação vira 7 dias de crédito.
+// Manutenção corretiva retroativa de 7 dias úteis dentro da alocação vira 7 dias de crédito
+// (segunda 05/01 a quarta 14/01: o fim de semana não conta, MA-13).
 func TestCreditsFromMaintenanceEvents(t *testing.T) {
 	src := reportSource(
 		ev("start_allocation", "2026-01-01", "A", ends("2026-01-31")),
 		ev("downtime_start", "2026-01-05", "A", reason("corrective")),
-		ev("downtime_end", "2026-01-12", "A"),
+		ev("downtime_end", "2026-01-14", "A"),
 		ev("end_allocation", "2026-01-20", "A"),
 	)
 	rows := AllocationCreditsReport(src, ReportQuery{AllPeriod: true}, reportNow)
