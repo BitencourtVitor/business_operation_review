@@ -21,6 +21,7 @@ const (
 	TriggerQBTimeAbsence     = "qbtime_absence"
 	TriggerForecastPermit    = "forecast_permit"
 	TriggerProgressRelease   = "progress_release"
+	TriggerHVACPurchases     = "hvac_purchases"
 )
 
 // ParamDef describes one editable parameter so the settings screen can render
@@ -112,6 +113,24 @@ var triggerDefinitions = []TriggerDefinition{
 			{Key: "offset_days", Label: "Days ahead", Type: "int", Group: "timing",
 				Min: intPtr(1), Max: intPtr(180),
 				Help: "How many days before the Rough start a job enters the warning."},
+		},
+	},
+	{
+		Key:   TriggerHVACPurchases,
+		Label: "Material Purchases",
+		Icon:  "purchase",
+		// HS-32: a antecedência fica na configuração porque vai mudar com o tempo.
+		Module:      "HVAC Forecast",
+		Description: "Lists the HVAC material purchases that are due: not bought yet and with the estimated date inside the configured advance. One e-mail per day with every purchase due; nothing is sent when there is nothing to buy.",
+		When:        "Daily, at the chosen hour.",
+		Schedulable: true,
+		Params: []ParamDef{
+			{Key: "lead_amount", Label: "Warn in advance", Type: "int", Group: "timing", Min: intPtr(0), Max: intPtr(365)},
+			{Key: "lead_unit", Label: "Unit", Type: "select", Group: "timing", Inline: true, Options: []Option{
+				{Value: "business_days", Label: "business days"},
+				{Value: "days", Label: "days"},
+				{Value: "hours", Label: "hours"},
+			}},
 		},
 	},
 	{

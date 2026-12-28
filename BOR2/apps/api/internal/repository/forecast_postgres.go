@@ -147,7 +147,8 @@ SELECT
 		(SELECT json_agg(json_build_object(
 			'id',     pm.id,
 			'step',   pm.step,
-			'status', pm.status
+			'status', pm.status,
+			'doneAt', pm.done_at
 		) ORDER BY pm.position, pm.id)
 		 FROM forecast_permit pm WHERE LOWER(pm.project_id) = LOWER(m.id)),
 		'[]'::json
@@ -159,7 +160,15 @@ SELECT
 		                 ORDER BY b.position, b.id)
 		 FROM forecast_builderlog b WHERE b.project_id = m.id),
 		'[]'::json
-	) AS builderlog
+	) AS builderlog,
+	-- Compras de material da HVAC (HS-32).
+	COALESCE(
+		(SELECT json_agg(json_build_object('id', hp.id, 'stage', hp.stage, 'description', hp.description,
+		                                   'estimatedOn', hp.estimated_on, 'purchasedOn', hp.purchased_on)
+		                 ORDER BY hp.estimated_on NULLS LAST, hp.id)
+		 FROM forecast_hvac_purchases hp WHERE hp.project_id = m.id),
+		'[]'::json
+	) AS purchases
 FROM mapped m
 `
 
@@ -171,6 +180,7 @@ func scanProject(scan func(...any) error) (*domain.ForecastProject, error) {
 		contractStepsJSON []byte
 		permitJSON        []byte
 		builderlogJSON    []byte
+		purchasesJSON     []byte
 	)
 	if err := scan(
 		&p.ID, &p.Company, &p.Name, &p.Status,
@@ -184,7 +194,7 @@ func scanProject(scan func(...any) error) (*domain.ForecastProject, error) {
 		&p.JobOpenedDate,
 		&p.PreviousBeamsDate, &p.PreviousStartDate, &p.PreviousEndDate,
 		&p.CreatedAt, &p.UpdatedAt,
-		&fieldwireJSON, &machinesJSON, &contractStepsJSON, &permitJSON, &builderlogJSON,
+		&fieldwireJSON, &machinesJSON, &contractStepsJSON, &permitJSON, &builderlogJSON, &purchasesJSON,
 	); err != nil {
 		return nil, err
 	}
@@ -193,6 +203,7 @@ func scanProject(scan func(...any) error) (*domain.ForecastProject, error) {
 	json.Unmarshal(contractStepsJSON, &p.ContractSteps) //nolint:errcheck
 	json.Unmarshal(permitJSON, &p.Permit)               //nolint:errcheck
 	json.Unmarshal(builderlogJSON, &p.BuilderLog) //nolint:errcheck
+	json.Unmarshal(purchasesJSON, &p.Purchases)   //nolint:errcheck
 	return p, nil
 }
 

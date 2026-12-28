@@ -99,7 +99,7 @@ const activeGroup: NavGroup = {
     // A HVAC não tem mais Forecast (HS-21): esta é a página dela, e por isso
     // leva a marca da HVAC. A permissão segue a do antigo Forecast HVAC, para
     // quem já via continuar vendo sem ninguém abrir Settings.
-    { title: "HVAC Schedule & Material", href: "/bor/hvac-schedule", image: "/images/sublogo_hvac.png", permKey: "forecast_hvac" },
+    { title: "HVAC Forecast", href: "/bor/hvac-schedule", image: "/images/sublogo_hvac.png", permKey: "forecast_hvac" },
     { title: "HVAC Maintenance", href: "/bor/hvac-maintenance", icon: Toolbox, permKey: "hvac_maintenance" },
     {
       title: "Workforce Productivity", href: "/bor/workforce-productivity", icon: Users,

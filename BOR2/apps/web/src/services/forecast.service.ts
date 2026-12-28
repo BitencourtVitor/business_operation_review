@@ -1,6 +1,6 @@
 import { api } from "@/lib/api"
 import type { ForecastFilters, ForecastObsEntry,
-  ForecastDateEntry, ForecastProject } from "@bor2/shared"
+  ForecastDateEntry, ForecastProject, ForecastPurchase } from "@bor2/shared"
 import { useAuthStore } from "@/store/auth.store"
 
 function getToken() {
@@ -95,6 +95,18 @@ export const forecastService = {
   /** Cria (name vazio) ou edita o jobsite. Renomear troca também o das obras. */
   saveHVACJobsite: (body: { name: string; newName: string; client?: string; responsibles: string[] }) =>
     api.put<{ id: number }>("/api/v1/forecast/hvac-jobsites", body, getToken()),
+
+  // Preparo da HVAC (HS-32): ISO com hora, "YYYY-MM-DD" (só o dia) ou null para desmarcar.
+  setPrepStep: (id: string, step: string, doneAt: string | null) =>
+    api.patch<{ step: string }>(`/api/v1/forecast/${id}/prep`, { step, doneAt }, getToken()),
+
+  // Compras de material da HVAC (HS-32).
+  addPurchase: (id: string, body: Omit<ForecastPurchase, "id">) =>
+    api.post<{ id: number }>(`/api/v1/forecast/${id}/purchases`, body, getToken()),
+  updatePurchase: (pid: number, body: Omit<ForecastPurchase, "id">) =>
+    api.put<{ id: string }>(`/api/v1/forecast/purchases/${pid}`, body, getToken()),
+  deletePurchase: (pid: number) =>
+    api.delete<null>(`/api/v1/forecast/purchases/${pid}`, getToken()),
 
   setHVACPurchase: (id: string, stage: string, purchasedOn: string | null) =>
     api.put<{ projectId: string }>(`/api/v1/forecast/${id}/hvac-purchase/${stage}`, { purchasedOn }, getToken()),
