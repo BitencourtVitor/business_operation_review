@@ -17,11 +17,8 @@ import (
 
 // Obra do Framing no Premium Storage (F-49). A cada rodada:
 //   - obra que já existe no Storage com o nome da convenção vira storage = true;
-//   - obra criada a partir de storageAutoSince que ainda não está lá é cadastrada,
-//     com o house_model dos lotes-irmãos (docs/forecast-integrations.md, 1.2).
-//
-// ponytail: obra anterior a storageAutoSince não é criada sozinha; cadastrar as antigas é decisão do Vitor.
-var storageAutoSince = time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)
+//   - obra que ainda não está lá é cadastrada, com o house_model dos lotes-irmãos
+//     (docs/forecast-integrations.md, 1.2).
 
 var storageCitySuffix = regexp.MustCompile(`(?i)\s+at\s+.*$`)
 var storagePinehills = regexp.MustCompile(`(?i)^the pinehills\s+`)
@@ -117,11 +114,10 @@ func syncStorage(ctx context.Context, db *pgxpool.Pool, url, key string) error {
 	}
 
 	rows, err := db.Query(ctx, `
-		SELECT id, COALESCE(cliente,''), COALESCE(job_site,''), COALESCE(type,''), COALESCE(lote_bld,''),
-		       COALESCE(create_datetime >= $1, false)
+		SELECT id, COALESCE(cliente,''), COALESCE(job_site,''), COALESCE(type,''), COALESCE(lote_bld,'')
 		  FROM forecast_core
 		 WHERE lower(company) = 'framing' AND NOT COALESCE(storage, false)
-		   AND COALESCE(job_site,'') <> ''`, storageAutoSince)
+		   AND COALESCE(job_site,'') <> ''`)
 	if err != nil {
 		return err
 	}
@@ -133,15 +129,14 @@ func syncStorage(ctx context.Context, db *pgxpool.Pool, url, key string) error {
 	var create []pending
 	for rows.Next() {
 		var id, cliente, site, typ, unit string
-		var recent bool
-		if err := rows.Scan(&id, &cliente, &site, &typ, &unit, &recent); err != nil {
+		if err := rows.Scan(&id, &cliente, &site, &typ, &unit); err != nil {
 			rows.Close()
 			return err
 		}
 		name := storageName(cliente, site, typ, unit)
 		if exists[strings.ToLower(name)] {
 			done = append(done, id)
-		} else if private := strings.EqualFold(cliente, "private"); recent && (unit != "" || private) {
+		} else if private := strings.EqualFold(cliente, "private"); unit != "" || private {
 			create = append(create, pending{id, name, private})
 		}
 	}
