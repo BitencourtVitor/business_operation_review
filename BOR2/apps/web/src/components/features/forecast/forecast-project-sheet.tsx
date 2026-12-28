@@ -24,6 +24,7 @@ import {
   Puzzle,
   ShieldCheck,
   ShoppingCart,
+  History,
   Truck,
   Users,
   XCircle,
@@ -35,6 +36,7 @@ import { DateHistoryPanel } from "./date-history"
 import { PermitLink } from "./permit-link"
 import { HvacPrep } from "./hvac-prep"
 import { HvacPurchases } from "./hvac-purchases"
+import { HvacRecorded } from "./hvac-recorded"
 
 // Date history stays built but hidden: nobody asked for it and it adds noise to the modal.
 // Flip to true to bring the button and the panel back.
@@ -399,6 +401,12 @@ export function ForecastProjectSheet({ project: p, open, onClose, dateMode }: Fo
             <section>
               <SectionLabel icon={<ShoppingCart className="h-3.5 w-3.5" />}>Material purchases</SectionLabel>
               <HvacPurchases project={p} />
+            </section>
+          )}
+          {p.company === "hvac" && (
+            <section>
+              <SectionLabel icon={<History className="h-3.5 w-3.5" />}>Stage dates recorded</SectionLabel>
+              <HvacRecorded projectId={p.id} />
             </section>
           )}
 
