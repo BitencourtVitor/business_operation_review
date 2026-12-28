@@ -13,6 +13,7 @@ import { CALENDAR_LEGEND, dayTone, iso, money, periodTone, short } from "../_lib
 import { SiteName } from "./site-name"
 import { EventCard, type EventDetail } from "./event-card"
 import { LegendItem, MonthCalendar } from "./month-calendar"
+import { Tip } from "./tip"
 import { TypeImage } from "./type-image"
 
 // Estados de uma alocação na obra; manutenção e trânsito não são ciclo de obra.
@@ -31,10 +32,10 @@ export function SiteDetailsButton({ siteId, label }: { siteId: string; label?: s
   return (
     <>
       {label
-        ? <Button size="icon" variant="outline" className="h-7 w-7" aria-label={label} title={label} onClick={() => setOpen(true)}><Info className="h-3.5 w-3.5" /></Button>
-        : <Button size="icon" variant="ghost" className="h-7 w-7 opacity-60 group-hover:opacity-100" aria-label="Jobsite details" title="Jobsite details" onClick={() => setOpen(true)}>
+        ? <Tip label={label}><Button size="icon" variant="outline" className="h-7 w-7" aria-label={label} onClick={() => setOpen(true)}><Info className="h-3.5 w-3.5" /></Button></Tip>
+        : <Tip label="Jobsite details"><Button size="icon" variant="ghost" className="h-7 w-7 opacity-60 group-hover:opacity-100" aria-label="Jobsite details" onClick={() => setOpen(true)}>
             <CalendarDays className="h-3.5 w-3.5" />
-          </Button>}
+          </Button></Tip>}
       {open && <SiteDetails siteId={siteId} onClose={() => setOpen(false)} />}
     </>
   )
@@ -161,7 +162,7 @@ function SiteCalendar({ siteId, cycle, periods, today, end, month, setMonth }: {
         const tone = p ? dayTone(p, d) : null
         const count = here.filter(x => covers(x, d)).length
         return (
-          <div key={d} title={away ? "At another jobsite" : undefined}
+          <div key={d}
             className={`relative flex h-full min-h-11 items-start rounded-md border p-1.5 text-xs tabular-nums
               ${p && tone ? `${tone.cls} border-transparent font-semibold text-white` : "bg-muted/30 text-muted-foreground"}
               ${away ? "border-2 border-amber-500 text-amber-700 dark:text-amber-400" : ""} ${d === today ? "ring-2 ring-foreground ring-offset-1 ring-offset-background" : ""}`}>

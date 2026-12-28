@@ -8,6 +8,7 @@ import { Maximize, Minus, Plus, Satellite, Warehouse } from "lucide-react"
 import type { Map as MapboxMap, Marker, Popup } from "mapbox-gl"
 import "mapbox-gl/dist/mapbox-gl.css"
 import { Button } from "@/components/ui/button"
+import { Tip } from "./tip"
 import type { MachineSite } from "@/services/machines.service"
 
 export interface SitePin {
@@ -176,18 +177,20 @@ export function MachinesMap({ pins: allPins, selected, hovered, onSelect, onHove
           { on: sat, set: setSat, icon: Satellite, label: "Satellite view" },
           { on: hq, set: setHq, icon: Warehouse, label: "Show headquarters" },
         ].map((t, i) => (
-          <Button key={t.label} size="icon" variant="ghost" aria-label={t.label} aria-pressed={t.on} title={t.label} onClick={() => t.set(!t.on)}
+          <Tip key={t.label} label={t.label} side="left">
+          <Button size="icon" variant="ghost" aria-label={t.label} aria-pressed={t.on} onClick={() => t.set(!t.on)}
             className={`rounded-none ${i ? "border-t" : ""} ${t.on ? "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary" : ""}`}>
             <t.icon className="h-4 w-4" />
           </Button>
+          </Tip>
         ))}
       </div>
       <div className="flex flex-col overflow-hidden rounded-lg border bg-card/95 shadow-md backdrop-blur">
-        <Button size="icon" variant="ghost" className="rounded-none" aria-label="Zoom in" onClick={() => map.current?.zoomIn()}><Plus className="h-4 w-4" /></Button>
+        <Tip label="Zoom in" side="left"><Button size="icon" variant="ghost" className="rounded-none" aria-label="Zoom in" onClick={() => map.current?.zoomIn()}><Plus className="h-4 w-4" /></Button></Tip>
         <span className="h-px bg-border" />
-        <Button size="icon" variant="ghost" className="rounded-none" aria-label="Zoom out" onClick={() => map.current?.zoomOut()}><Minus className="h-4 w-4" /></Button>
+        <Tip label="Zoom out" side="left"><Button size="icon" variant="ghost" className="rounded-none" aria-label="Zoom out" onClick={() => map.current?.zoomOut()}><Minus className="h-4 w-4" /></Button></Tip>
         <span className="h-px bg-border" />
-        <Button size="icon" variant="ghost" className="rounded-none" aria-label="Show all sites" onClick={() => fit(true)}><Maximize className="h-4 w-4" /></Button>
+        <Tip label="Show all sites" side="left"><Button size="icon" variant="ghost" className="rounded-none" aria-label="Show all sites" onClick={() => fit(true)}><Maximize className="h-4 w-4" /></Button></Tip>
       </div>
       </div>
     </div>

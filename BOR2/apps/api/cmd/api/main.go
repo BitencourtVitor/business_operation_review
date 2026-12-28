@@ -707,6 +707,15 @@ func main() {
 	emailTriggers.Get("/:key/history", emailTriggersHandler.History)
 	emailTriggers.Post("/:key/preview", emailTriggersHandler.Preview)
 	emailTriggers.Post("/:key/test", emailTriggersHandler.SendTest)
+	// Regras do e-mail de atraso da HVAC (HS-32), mesma permissão de Email Triggers.
+	hvacDelayRulesHandler := handler.NewHVACDelayRulesHandler(db)
+	delayRules := api.Group("/hvac-delay-rules",
+		middleware.RequireAuthFull(authService),
+		middleware.RequireRole("dev", "owner", "manager"))
+	delayRules.Get("/", hvacDelayRulesHandler.List)
+	delayRules.Post("/", hvacDelayRulesHandler.Create)
+	delayRules.Put("/:id", hvacDelayRulesHandler.Update)
+	delayRules.Delete("/:id", hvacDelayRulesHandler.Delete)
 
 	subDocs.Post("/contractors", subcontractorDocsHandler.CreateContractor)
 	subDocs.Put("/contractors/:id", subcontractorDocsHandler.UpdateContractor)
@@ -813,6 +822,11 @@ func main() {
 		Email:    emailSender,
 		Triggers: emailTriggerService,
 	})
+	hvacDelayAlertsJob := jobs.NewHVACDelayAlertsJob(jobs.ForecastAlertsConfig{
+		DB:       db,
+		Email:    emailSender,
+		Triggers: emailTriggerService,
+	})
 	workersCompReviewJob := jobs.NewWorkersCompReviewJob(workersCompReviewService)
 
 	qbSyncJob := jobs.NewQBSyncJob(jobs.QBSyncConfig{
@@ -834,7 +848,7 @@ func main() {
 
 	storageSyncJob := jobs.NewStorageSyncJob(db, os.Getenv("PREMIUM_STORAGE_URL"), os.Getenv("PREMIUM_STORAGE_KEY"))
 
-	scheduler := jobs.NewScheduler(alertsJob, permitAlertsJob, hvacPurchaseAlertsJob, workersCompReviewJob, qbSyncJob, builderLogSyncJob, progressReleaseJob, machinesSyncJob, storageSyncJob)
+	scheduler := jobs.NewScheduler(alertsJob, permitAlertsJob, hvacPurchaseAlertsJob, hvacDelayAlertsJob, workersCompReviewJob, qbSyncJob, builderLogSyncJob, progressReleaseJob, machinesSyncJob, storageSyncJob)
 	go scheduler.Start(jobCtx)
 
 	// ── Graceful Shutdown ─────────────────────────────────────────────────────

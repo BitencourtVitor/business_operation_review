@@ -523,7 +523,9 @@ func (h *OFIHandler) Calculate(c *fiber.Ctx) error {
 		if o.QBTime {
 			sScore += 0.5
 		}
-		total := round2(blScore + mScore + cScore + sScore)
+		// Machines saiu do OFI (28/12/2026): a nota segue calculada e gravada em machines_score
+		// (nada se apaga), mas não entra mais no total, que vai até 5.
+		total := round2(blScore + cScore + sScore)
 
 		if _, err = tx.Exec(ctx, `
 			INSERT INTO operational_forecast_index

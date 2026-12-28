@@ -22,6 +22,7 @@ const (
 	TriggerForecastPermit    = "forecast_permit"
 	TriggerProgressRelease   = "progress_release"
 	TriggerHVACPurchases     = "hvac_purchases"
+	TriggerHVACDelay         = "hvac_delay_alerts"
 )
 
 // ParamDef describes one editable parameter so the settings screen can render
@@ -132,6 +133,17 @@ var triggerDefinitions = []TriggerDefinition{
 				{Value: "hours", Label: "hours"},
 			}},
 		},
+	},
+	{
+		Key:   TriggerHVACDelay,
+		Label: "Delay Alerts",
+		Icon:  "delay",
+		// HS-32, parte 4: as regras (data, condição, dias, destinatários e texto) ficam na
+		// lista própria desta tela; o gatilho só liga o motor e define o horário.
+		Module:      "HVAC Forecast",
+		Description: "Runs the delay rules registered below. Each rule sends one e-mail per day listing every HVAC job that falls in it, for as long as its condition stays unmet. Recipients are set per rule.",
+		When:        "Daily, at the chosen hour.",
+		Schedulable: true,
 	},
 	{
 		Key:         TriggerWorkersCompReview,

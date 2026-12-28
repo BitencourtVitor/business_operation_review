@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { CalendarCheck2, CalendarClock, Layers, Loader2, Plus, Trash2 } from "lucide-react"
+import { CalendarCheck2, CalendarClock, Fan, Layers, Loader2, Plus, Snowflake, Thermometer, Trash2, Wrench } from "lucide-react"
 import type { ForecastProject, ForecastPurchase, HVACPurchaseStage } from "@bor2/shared"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
@@ -14,11 +14,12 @@ import { forecastService } from "@/services/forecast.service"
 // Compras de material da obra da HVAC (HS-32): quantas forem precisas, cada uma com etapa
 // (opcional), data estimada e data efetiva. Escolher a etapa sugere a data estimada pelo início
 // dela; o e-mail diário de compras lê esta lista.
-const STAGES: { value: HVACPurchaseStage; label: string; date: keyof ForecastProject }[] = [
-  { value: "rough", label: "Rough", date: "hvacRoughDate" },
-  { value: "air_handler", label: "Air Handler", date: "hvacAirHandlerDate" },
-  { value: "condenser", label: "Condenser", date: "hvacCondenserDate" },
-  { value: "finish", label: "Finish", date: "hvacFinishDate" },
+// Mesmos ícones de etapa do antigo Schedule and Materials.
+export const STAGES: { value: HVACPurchaseStage; label: string; date: keyof ForecastProject; icon: React.ElementType }[] = [
+  { value: "rough", label: "Rough", date: "hvacRoughDate", icon: Wrench },
+  { value: "air_handler", label: "Air Handler", date: "hvacAirHandlerDate", icon: Fan },
+  { value: "condenser", label: "Condenser", date: "hvacCondenserDate", icon: Thermometer },
+  { value: "finish", label: "Finish", date: "hvacFinishDate", icon: Snowflake },
 ]
 
 const toDate = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d) }
@@ -78,8 +79,11 @@ export function HvacPurchases({ project }: { project: ForecastProject }) {
       {purchases.map(p => (
         <div key={p.id} className="grid gap-2 rounded-lg border bg-muted/40 p-2.5">
           <div className="flex items-center gap-2">
-            <IconSelect icon={Layers} value={p.stage ?? ""} onChange={v => change(p, { stage: (v || null) as HVACPurchaseStage | null })}
-              className="min-w-0 flex-1" options={[{ value: "", label: "No stage" }, ...STAGES.map(s => ({ value: s.value, label: s.label }))]} />
+            {/* "none" e não "": o seletor ignora valor vazio, e "No stage" nunca era escolhido. */}
+            <IconSelect icon={STAGES.find(s => s.value === p.stage)?.icon ?? Layers} value={p.stage ?? "none"}
+              onChange={v => change(p, { stage: v === "none" ? null : v as HVACPurchaseStage })}
+              className="min-w-0 flex-1"
+              options={[{ value: "none", label: "No stage", Icon: Layers }, ...STAGES.map(s => ({ value: s.value, label: s.label, Icon: s.icon }))]} />
             {editable && (
               <button type="button" aria-label="Delete purchase" disabled={remove.isPending} onClick={() => remove.mutate(p.id)}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive">

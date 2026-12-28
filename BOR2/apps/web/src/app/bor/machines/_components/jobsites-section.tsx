@@ -14,6 +14,7 @@ import { machinesService, type Machine, type MachineEvent, type SiteRow } from "
 import { SiteName } from "./site-name"
 import { Block, GLASS, MODAL, MODAL_BODY, MODAL_FOOT, MODAL_HEAD } from "./block"
 import { LocationPicker } from "./location-picker"
+import { Tip } from "./tip"
 import { SiteDetailsButton } from "./site-details"
 
 // Jobsites (MA-7): as obras onde as máquinas ficam. Cada uma se liga a um job site do Forecast (MA-8): um
@@ -81,11 +82,13 @@ export function JobsitesSection({ machines, onPick, query }: { machines: Machine
             <Button size="icon" variant="ghost" className="h-7 w-7 opacity-60 group-hover:opacity-100" aria-label={`Edit ${s.title}`} onClick={() => setForm(s)}>
               <Pencil className="h-3.5 w-3.5" />
             </Button>
+            <Tip label={s.ativo && hoje.get(s.id) ? "Machines are on this jobsite" : s.ativo ? "Archive" : "Restore"}><span>
             <Button size="icon" variant="ghost" className="h-7 w-7 opacity-60 group-hover:opacity-100" aria-label={s.ativo ? `Archive ${s.title}` : `Restore ${s.title}`}
-              disabled={arquivar.isPending || (s.ativo && (hoje.get(s.id) ?? 0) > 0)} title={s.ativo && hoje.get(s.id) ? "Machines are on this jobsite" : undefined}
+              disabled={arquivar.isPending || (s.ativo && (hoje.get(s.id) ?? 0) > 0)}
               onClick={() => arquivar.mutate(s)}>
               {s.ativo ? <Archive className="h-3.5 w-3.5" /> : <ArchiveRestore className="h-3.5 w-3.5" />}
             </Button>
+            </span></Tip>
           </div>
         ))}
       </div>
