@@ -5,6 +5,7 @@ import type {
 } from "./types"
 import { clampEventDate, clampNewEventDate, compareEvents, lastEvent, SETS_SCHEDULE } from "./events"
 import { projectTypeQuestionId } from "./trades-seed"
+import { toast } from "sonner"
 import { pcgProjectsService } from "@/services/pcg-projects.service"
 
 // O estado vive no Railway. Cada ação escreve na API e atualiza a cópia local
@@ -20,18 +21,20 @@ interface ProjectsState {
   load: (force?: boolean) => Promise<void>
   // How many demo projects this store has been handed. Not persist's `version`
   // — see DEMO_SEED_REVISION.
-  addProject: (project: Project) => void
-  updateProject: (id: string, patch: Partial<Project>) => void
-  deleteProject: (id: string) => void
-  updateProjectTrade: (projectId: string, tradeId: string, patch: Partial<ProjectTrade>) => void
+  // Toda gravação devolve se o banco aceitou. Se não aceitou, a tela recarrega
+  // do banco e a alteração otimista some com um aviso.
+  addProject: (project: Project) => Promise<boolean>
+  updateProject: (id: string, patch: Partial<Project>) => Promise<boolean>
+  deleteProject: (id: string) => Promise<boolean>
+  updateProjectTrade: (projectId: string, tradeId: string, patch: Partial<ProjectTrade>) => Promise<boolean>
   // Caches the number the API issued for a contract. The API owns it — this is
   // only so the document can print it without asking again, and so another
   // machine's number shows up here once it has been fetched.
-  setContractNumber: (projectId: string, tradeId: string, number: string) => void
-  addTradeEvent: (projectId: string, tradeId: string, event: TradeEvent) => void
-  updateTradeEvent: (projectId: string, tradeId: string, eventId: string, patch: TradeEventEdit) => void
-  setEventSchedule: (projectId: string, tradeId: string, eventId: string, schedule: PaymentMilestone[]) => void
-  deleteTradeEvent: (projectId: string, tradeId: string, eventId: string) => void
+  setContractNumber: (projectId: string, tradeId: string, number: string) => Promise<boolean>
+  addTradeEvent: (projectId: string, tradeId: string, event: TradeEvent) => Promise<boolean>
+  updateTradeEvent: (projectId: string, tradeId: string, eventId: string, patch: TradeEventEdit) => Promise<boolean>
+  setEventSchedule: (projectId: string, tradeId: string, eventId: string, schedule: PaymentMilestone[]) => Promise<boolean>
+  deleteTradeEvent: (projectId: string, tradeId: string, eventId: string) => Promise<boolean>
 }
 
 function patchTrade(
@@ -111,6 +114,14 @@ function legacyLeadTime(event: TradeEvent & { leadTime?: string }): TradeEvent {
   }
 }
 
+function persist(...writes: Promise<unknown>[]): Promise<boolean> {
+  return Promise.all(writes).then(() => true, () => {
+    toast.error("Could not save. The page was reloaded with what is stored.")
+    void useProjectsStore.getState().load(true)
+    return false
+  })
+}
+
 export const useProjectsStore = create<ProjectsState>()((set, get) => ({
   projects: [],
   loaded: false,
@@ -144,7 +155,7 @@ export const useProjectsStore = create<ProjectsState>()((set, get) => ({
 
   addProject: (project) => {
     set(s => ({ projects: [project, ...s.projects] }))
-    void pcgProjectsService.create(project)
+    return persist(pcgProjectsService.create(project))
   },
 
   updateProject: (id, patch) => {
@@ -152,31 +163,31 @@ export const useProjectsStore = create<ProjectsState>()((set, get) => ({
     // A lista de trades não vai neste endpoint: trade é recurso próprio, com a
     // sua rota. Mandar aqui gravaria o array inteiro a cada tecla.
     const { trades, ...rest } = patch
-    if (Object.keys(rest).length) void pcgProjectsService.update(id, rest)
-    for (const trade of trades ?? []) {
-      void pcgProjectsService.upsertTrade(id, {
+    return persist(
+      ...(Object.keys(rest).length ? [pcgProjectsService.update(id, rest)] : []),
+      ...(trades ?? []).map(trade => pcgProjectsService.upsertTrade(id, {
         tradeId: trade.tradeId,
         answers: trade.answers ?? {},
         moduleOverrides: trade.moduleOverrides ?? {},
-      })
-    }
+      })),
+    )
   },
 
   deleteProject: (id) => {
     set(s => ({ projects: s.projects.filter(p => p.id !== id) }))
-    void pcgProjectsService.remove(id)
+    return persist(pcgProjectsService.remove(id))
   },
 
   updateProjectTrade: (projectId, tradeId, patch) => {
     set(s => ({ projects: patchTrade(s.projects, projectId, tradeId, t => ({ ...t, ...patch })) }))
     const trade = get().projects.find(p => p.id === projectId)?.trades.find(t => t.tradeId === tradeId)
-    if (!trade) return
-    void pcgProjectsService.upsertTrade(projectId, {
+    if (!trade) return Promise.resolve(true)
+    return persist(pcgProjectsService.upsertTrade(projectId, {
       tradeId,
       answers: trade.answers ?? {},
       moduleOverrides: trade.moduleOverrides ?? {},
       contractNumber: trade.contractNumber,
-    })
+    }))
   },
 
   setContractNumber: (projectId, tradeId, number) => {
@@ -188,14 +199,13 @@ export const useProjectsStore = create<ProjectsState>()((set, get) => ({
     // O número já foi emitido e gravado pela própria API que o gerou; aqui só se
     // garante que o trade existe no banco carregando o mesmo valor.
     const trade = get().projects.find(p => p.id === projectId)?.trades.find(t => t.tradeId === tradeId)
-    if (trade) {
-      void pcgProjectsService.upsertTrade(projectId, {
-        tradeId,
-        answers: trade.answers ?? {},
-        moduleOverrides: trade.moduleOverrides ?? {},
-        contractNumber: number,
-      })
-    }
+    if (!trade) return Promise.resolve(true)
+    return persist(pcgProjectsService.upsertTrade(projectId, {
+      tradeId,
+      answers: trade.answers ?? {},
+      moduleOverrides: trade.moduleOverrides ?? {},
+      contractNumber: number,
+    }))
   },
 
   // Mantido em ordem cronológica do fato, não da digitação — um bid registrado
@@ -208,7 +218,7 @@ export const useProjectsStore = create<ProjectsState>()((set, get) => ({
         return { ...t, events: [...t.events, saved].sort(compareEvents) }
       }),
     }))
-    if (saved) void pcgProjectsService.addEvent(projectId, tradeId, saved)
+    return saved ? persist(pcgProjectsService.addEvent(projectId, tradeId, saved)) : Promise.resolve(true)
   },
 
   // Uma correção, não uma reescrita: o passo, os params congelados e quem
@@ -226,7 +236,7 @@ export const useProjectsStore = create<ProjectsState>()((set, get) => ({
         return { ...t, events }
       }),
     }))
-    if (saved) void pcgProjectsService.updateEvent(projectId, tradeId, eventId, saved)
+    return saved ? persist(pcgProjectsService.updateEvent(projectId, tradeId, eventId, saved)) : Promise.resolve(true)
   },
 
   // Escrito direto no evento que a firmou — a aprovação guarda o que foi
@@ -238,7 +248,7 @@ export const useProjectsStore = create<ProjectsState>()((set, get) => ({
         events: t.events.map(e => (e.id === eventId ? { ...e, paymentSchedule: schedule } : e)),
       })),
     }))
-    void pcgProjectsService.updateEvent(projectId, tradeId, eventId, { paymentSchedule: schedule })
+    return persist(pcgProjectsService.updateEvent(projectId, tradeId, eventId, { paymentSchedule: schedule }))
   },
 
   deleteTradeEvent: (projectId, tradeId, eventId) => {
@@ -248,7 +258,7 @@ export const useProjectsStore = create<ProjectsState>()((set, get) => ({
         events: t.events.filter(e => e.id !== eventId),
       })),
     }))
-    void pcgProjectsService.removeEvent(projectId, tradeId, eventId)
+    return persist(pcgProjectsService.removeEvent(projectId, tradeId, eventId))
   },
 }))
 
