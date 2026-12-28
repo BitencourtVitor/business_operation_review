@@ -8,6 +8,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGr
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
+import { formatAmount, parseMoneyInput } from "@/lib/money"
 
 // Peças de formulário dos modais do BOR: rótulo em cima, ícone como prefixo
 // dentro do campo, e na data o limpar como sufixo.
@@ -28,6 +29,27 @@ export function FieldInput({ icon: Icon, onChange, ...props }: { icon: React.Ele
       <InputGroupInput {...props} onChange={e => onChange(e.target.value)} />
     </InputGroup>
   )
+}
+
+/** Dinheiro com máscara (nunca input numérico nativo): digitar 123456 vira 1,234.56, preenchendo da direita. */
+export function MoneyInput({ icon: Icon, value, onChange, placeholder = "0.00" }: {
+  icon: React.ElementType; value: number | null; onChange: (v: number | null) => void; placeholder?: string
+}) {
+  return (
+    <InputGroup>
+      <InputGroupAddon><Icon /></InputGroupAddon>
+      <InputGroupInput inputMode="numeric" value={formatAmount(value)} placeholder={placeholder}
+        onChange={e => onChange(parseMoneyInput(e.target.value))} className="tabular-nums" />
+    </InputGroup>
+  )
+}
+
+/** Hora HH:MM com máscara (o seletor nativo de hora não entra no design system). */
+const maskTime = (raw: string) => {
+  const d = raw.replace(/\D/g, "").slice(0, 4)
+  if (d.length < 3) return d
+  const h = Math.min(23, Number(d.slice(0, 2))), m = Math.min(59, Number(d.slice(2).padEnd(2, "0")))
+  return d.length === 4 ? `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}` : `${d.slice(0, 2)}:${d.slice(2)}`
 }
 
 /** Texto de várias linhas com o mesmo ícone de prefixo dos outros campos, preso no alto. */
@@ -81,8 +103,8 @@ export function DateInput({ icon: Icon, value, onChange, defaultOpen = false, ti
         <>
           <span className="h-4 w-px shrink-0 bg-border" />
           <Clock className="ml-2 h-4 w-4 shrink-0 text-muted-foreground" />
-          <input type="time" aria-label="Time" value={time ?? ""} onChange={e => onTime(e.target.value)}
-            className="h-full w-20 shrink-0 bg-transparent px-1.5 text-sm tabular-nums outline-none [&::-webkit-calendar-picker-indicator]:hidden" />
+          <input inputMode="numeric" aria-label="Time" placeholder="HH:MM" value={time ?? ""} onChange={e => onTime(maskTime(e.target.value))}
+            className="h-full w-16 shrink-0 bg-transparent px-1.5 text-sm tabular-nums outline-none placeholder:text-muted-foreground" />
         </>
       )}
       {value && !onTime && (

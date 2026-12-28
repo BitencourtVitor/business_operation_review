@@ -117,6 +117,13 @@ export const machinesService = {
     // ponytail: no Machines a sede (Premium Group Inc.) está cadastrada sem is_headquarters, e a sincronização
     // desfaria a correção no banco. Corrigir o dado em machines.sites depois do desligamento e apagar esta linha.
     const sites = d.sites.map(s => ({ ...s, isHeadquarters: s.isHeadquarters || s.title === "Premium Group Inc." }))
-    return { sites, machines: d.machines, periods: d.allocations.map(toPeriod) }
+    // Trecho "moved" (a máquina mudou de obra dentro do mesmo ciclo) vem sem fim: sem isto o calendário o
+    // estendia até hoje, por cima da obra nova. Ele termina onde começa o trecho seguinte da mesma máquina.
+    // Dias e custo do ciclo não mudam: são da alocação inteira.
+    const next = (a: ApiPeriod) => d.allocations
+      .filter(b => b.machineId === a.machineId && b.start > a.start)
+      .reduce<string | null>((min, b) => (min === null || b.start < min ? b.start : min), null)
+    const allocations = d.allocations.map(a => (a.status === "moved" && !a.actualEnd ? { ...a, actualEnd: next(a) } : a))
+    return { sites, machines: d.machines, periods: allocations.map(toPeriod) }
   },
 }
