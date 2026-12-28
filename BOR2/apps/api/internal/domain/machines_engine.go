@@ -747,8 +747,9 @@ func maintenancePeriods(downtime []*AllocationEvent) []maintenancePeriod {
 	return out
 }
 
-// creditDays: dias de manutenção dentro da janela. Cada trecho só dá crédito se passar de 24 h,
-// e conta os dias inteiros.
+// creditDays: dias úteis de manutenção dentro da janela (MA-13, decisão do Vitor em 28/12).
+// Cada trecho só dá crédito se passar de 24 h; dos dias inteiros, conta só segunda a sexta.
+// ponytail: sem feriado, o BOR não tem calendário de feriados.
 func creditDays(from, to time.Time, periods []maintenancePeriod) int {
 	total := 0
 	for _, p := range periods {
@@ -756,9 +757,19 @@ func creditDays(from, to time.Time, periods []maintenancePeriod) int {
 		if p.end != nil {
 			end = *p.end
 		}
-		dur := min(ms(to), ms(end)) - max(ms(from), ms(p.start))
-		if dur > dayMs {
-			total += int(dur / dayMs)
+		begin := ms(from)
+		if ms(p.start) > begin {
+			begin = ms(p.start)
+		}
+		dur := min(ms(to), ms(end)) - begin
+		if dur <= dayMs {
+			continue
+		}
+		day := time.UnixMilli(begin).UTC()
+		for i := 0; i < int(dur/dayMs); i++ {
+			if wd := day.AddDate(0, 0, i).Weekday(); wd != time.Saturday && wd != time.Sunday {
+				total++
+			}
 		}
 	}
 	return total

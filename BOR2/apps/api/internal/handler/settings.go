@@ -169,7 +169,8 @@ func (h *SettingsHandler) GetUsers(c *fiber.Ctx) error {
 }
 
 // requireAdminRole checks that the current session belongs to an admin-level user.
-func (h *SettingsHandler) requireAdminRole(c *fiber.Ctx) (string, error) {
+// Manager também passa, mas limitado: ver managerReaches (SET-3).
+func (h *SettingsHandler) requireAdminRole(c *fiber.Ctx) (string, bool, error) {
 	token, _ := c.Locals("token").(string)
 	var userID, role string
 	err := h.db.QueryRow(c.Context(), `
@@ -178,12 +179,39 @@ func (h *SettingsHandler) requireAdminRole(c *fiber.Ctx) (string, error) {
 		WHERE s.token = $1 AND s.expires_at > NOW()
 	`, token).Scan(&userID, &role)
 	if err != nil {
-		return "", fmt.Errorf("invalid session")
+		return "", false, fmt.Errorf("invalid session")
 	}
-	if role != "admin" && role != "dev" && role != "owner" {
-		return "", fmt.Errorf("forbidden")
+	switch role {
+	case "admin", "dev", "owner":
+		return userID, false, nil
+	case "manager":
+		return userID, true, nil
 	}
-	return userID, nil
+	return "", false, fmt.Errorf("forbidden")
+}
+
+// managerReaches: manager só alcança conta de papel user, nunca a própria, e só
+// atribui o papel user. Os papéis passados são o atual do alvo e o pedido.
+func managerReaches(callerID, targetID string, roles ...string) bool {
+	if targetID != "" && targetID == callerID {
+		return false
+	}
+	for _, r := range roles {
+		if r != "user" {
+			return false
+		}
+	}
+	return true
+}
+
+func (h *SettingsHandler) userRole(c *fiber.Ctx, id string) string {
+	var role string
+	_ = h.db.QueryRow(c.Context(), `SELECT role FROM users WHERE id = $1`, id).Scan(&role)
+	return role
+}
+
+func forbidden(c *fiber.Ctx) error {
+	return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "forbidden"})
 }
 
 type createUserReq struct {
@@ -204,7 +232,8 @@ type updateUserReq struct {
 // CreateUser creates a new user with a provisional password.
 // POST /api/v1/settings/users
 func (h *SettingsHandler) CreateUser(c *fiber.Ctx) error {
-	if _, err := h.requireAdminRole(c); err != nil {
+	callerID, limited, err := h.requireAdminRole(c)
+	if err != nil {
 		code := fiber.StatusForbidden
 		if err.Error() == "invalid session" {
 			code = fiber.StatusUnauthorized
@@ -218,6 +247,9 @@ func (h *SettingsHandler) CreateUser(c *fiber.Ctx) error {
 	}
 	if req.Name == "" || req.Email == "" || req.Role == "" {
 		return c.Status(400).JSON(fiber.Map{"error": "name, email and role are required"})
+	}
+	if limited && !managerReaches(callerID, "", string(req.Role)) {
+		return forbidden(c)
 	}
 
 	// Generate provisional password (same as ForgotPassword flow)
@@ -266,7 +298,8 @@ func (h *SettingsHandler) CreateUser(c *fiber.Ctx) error {
 // UpdateUser updates a user's name, email and role.
 // PUT /api/v1/settings/users/:id
 func (h *SettingsHandler) UpdateUser(c *fiber.Ctx) error {
-	if _, err := h.requireAdminRole(c); err != nil {
+	callerID, limited, err := h.requireAdminRole(c)
+	if err != nil {
 		code := fiber.StatusForbidden
 		if err.Error() == "invalid session" {
 			code = fiber.StatusUnauthorized
@@ -282,8 +315,11 @@ func (h *SettingsHandler) UpdateUser(c *fiber.Ctx) error {
 	if req.Name == "" || req.Email == "" || req.Role == "" {
 		return c.Status(400).JSON(fiber.Map{"error": "name, email and role are required"})
 	}
+	if limited && !managerReaches(callerID, userID, h.userRole(c, userID), string(req.Role)) {
+		return forbidden(c)
+	}
 
-	_, err := h.db.Exec(c.Context(), `
+	_, err = h.db.Exec(c.Context(), `
 		UPDATE users SET name=$1, email=$2, role=$3, updated_at=NOW() WHERE id=$4
 	`, req.Name, req.Email, string(req.Role), userID)
 	if err != nil {
@@ -298,7 +334,7 @@ func (h *SettingsHandler) UpdateUser(c *fiber.Ctx) error {
 // DeleteUser removes a user from the system.
 // DELETE /api/v1/settings/users/:id
 func (h *SettingsHandler) DeleteUser(c *fiber.Ctx) error {
-	callerID, err := h.requireAdminRole(c)
+	callerID, limited, err := h.requireAdminRole(c)
 	if err != nil {
 		code := fiber.StatusForbidden
 		if err.Error() == "invalid session" {
@@ -310,6 +346,9 @@ func (h *SettingsHandler) DeleteUser(c *fiber.Ctx) error {
 	userID := c.Params("id")
 	if userID == callerID {
 		return c.Status(400).JSON(fiber.Map{"error": "cannot delete yourself"})
+	}
+	if limited && !managerReaches(callerID, userID, h.userRole(c, userID)) {
+		return forbidden(c)
 	}
 
 	_, err = h.db.Exec(c.Context(), `DELETE FROM users WHERE id=$1`, userID)
@@ -325,7 +364,8 @@ func (h *SettingsHandler) DeleteUser(c *fiber.Ctx) error {
 // ResetUserPassword generates a new provisional password for a user.
 // POST /api/v1/settings/users/:id/reset-password
 func (h *SettingsHandler) ResetUserPassword(c *fiber.Ctx) error {
-	if _, err := h.requireAdminRole(c); err != nil {
+	callerID, limited, err := h.requireAdminRole(c)
+	if err != nil {
 		code := fiber.StatusForbidden
 		if err.Error() == "invalid session" {
 			code = fiber.StatusUnauthorized
@@ -334,6 +374,9 @@ func (h *SettingsHandler) ResetUserPassword(c *fiber.Ctx) error {
 	}
 
 	userID := c.Params("id")
+	if limited && !managerReaches(callerID, userID, h.userRole(c, userID)) {
+		return forbidden(c)
+	}
 	// Mesmo tratamento do cadastro: gerar outra senha e avisar precisa ser um
 	// gesto só, senão a senha nova volta a ser ditada como a primeira era.
 	var body struct {
@@ -424,7 +467,8 @@ func generateSettingsPassword(length int) (string, error) {
 // UpdateUserPermissions updates the screens a user can access
 // PATCH /api/v1/settings/users/:id/permissions
 func (h *SettingsHandler) UpdateUserPermissions(c *fiber.Ctx) error {
-	if _, err := h.requireAdminRole(c); err != nil {
+	callerID, limited, err := h.requireAdminRole(c)
+	if err != nil {
 		code := fiber.StatusForbidden
 		if err.Error() == "invalid session" {
 			code = fiber.StatusUnauthorized
@@ -433,6 +477,9 @@ func (h *SettingsHandler) UpdateUserPermissions(c *fiber.Ctx) error {
 	}
 
 	userID := c.Params("id")
+	if limited && !managerReaches(callerID, userID, h.userRole(c, userID)) {
+		return forbidden(c)
+	}
 
 	var req PermissionUpdateReq
 	if err := c.BodyParser(&req); err != nil {

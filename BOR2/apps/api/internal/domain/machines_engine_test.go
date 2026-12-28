@@ -161,7 +161,7 @@ func TestScheduledAllocation(t *testing.T) {
 	}
 }
 
-// Manutenção só dá crédito acima de 24 h, em dias inteiros; parada que não é manutenção não dá.
+// Manutenção só dá crédito acima de 24 h, em dias úteis inteiros; parada que não é manutenção não dá.
 func TestMaintenanceCredit(t *testing.T) {
 	m := rentedMachine()
 	m.WeeklyRate, m.MonthlyRate = nil, nil
@@ -179,10 +179,12 @@ func TestMaintenanceCredit(t *testing.T) {
 		invalid       int
 		total, credit string
 	}{
-		{"30 h", down(at("2026-01-03"), at("2026-01-04").Add(6*time.Hour), "corrective"), 1, "900", "100"},
-		{"20 h", down(at("2026-01-03"), at("2026-01-04").Add(-4*time.Hour), "preventive"), 0, "1000", "0"},
-		{"not maintenance", down(at("2026-01-03"), at("2026-01-06"), "weather"), 0, "1000", "0"},
-		{"still open", down(at("2026-01-09"), at("2026-01-20"), "maintenance")[:1], 2, "800", "200"},
+		{"30 h", down(at("2026-01-05"), at("2026-01-06").Add(6*time.Hour), "corrective"), 1, "900", "100"},
+		{"20 h", down(at("2026-01-05"), at("2026-01-06").Add(-4*time.Hour), "preventive"), 0, "1000", "0"},
+		{"not maintenance", down(at("2026-01-05"), at("2026-01-08"), "weather"), 0, "1000", "0"},
+		{"fim de semana nao conta", down(at("2026-01-02"), at("2026-01-06"), "corrective"), 2, "800", "200"},
+		{"so sabado", down(at("2026-01-03"), at("2026-01-04").Add(6*time.Hour), "corrective"), 0, "1000", "0"},
+		{"still open", down(at("2026-01-09"), at("2026-01-20"), "maintenance")[:1], 1, "900", "100"},
 	}
 	for _, c := range cases {
 		got := allocationCost(&m, c.evs, nil, start, end)

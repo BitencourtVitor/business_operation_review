@@ -127,11 +127,12 @@ const TOTAL_PERMISSIONS = ALL_PERMISSIONS.length
 // ─── User form modal ──────────────────────────────────────────────────────────
 
 function UserFormModal({
-  open, onClose, existing,
+  open, onClose, existing, roles,
 }: {
   open:      boolean
   onClose:   () => void
   existing?: UserWithPermissions
+  roles:     readonly string[]
 }) {
   const isEdit     = !!existing
   const createUser = useCreateUser()
@@ -229,7 +230,7 @@ function UserFormModal({
                   </span>
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
-                  {ROLES.map(r => {
+                  {roles.map(r => {
                     const m = roleMeta[r]
                     return (
                       <SelectItem key={r} value={r}>
@@ -821,6 +822,8 @@ export default function UsersPage() {
         open={formOpen}
         onClose={() => { setFormOpen(false); setEditing(undefined) }}
         existing={editing}
+        // A API só deixa manager atribuir o papel user (SET-3).
+        roles={me?.role === "manager" ? ["user"] : ROLES}
       />
       <DeleteUserModal
         open={!!deleteTarget}
