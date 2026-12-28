@@ -94,11 +94,7 @@ function getCompletionMetrics(p: ForecastProject) {
   total++; if (p.qbTime) done++
   // Storage
   total++; if (p.storage) done++
-  // Machines
-  if (p.machines?.length) {
-    total += p.machines.length
-    done  += p.machines.filter((m) => isTruthy(m.status)).length
-  }
+  // Machines & Attachments saiu do Forecast (28/12/2026): não conta mais no preparo.
   // Contract steps
   if (p.contractSteps?.length) {
     total += p.contractSteps.length
@@ -268,14 +264,6 @@ export function ForecastCard({ project: p, dateMode }: { project: ForecastProjec
   const blPct      = blTotal > 0 ? Math.round((blDone / blTotal) * 100) : 0
   const blComplete = blTotal > 0 && blDone === blTotal
 
-  // Machines progress — Private obras never need machines (no catalog entries
-  // for that client), so treat them as complete instead of perpetually pending.
-  const isPrivate = p.cliente?.toLowerCase().trim() === "private"
-  const mTotal    = p.machines?.length ?? 0
-  const mDone     = p.machines?.filter((m) => isTruthy(m.status)).length ?? 0
-  const mPct      = isPrivate ? 100 : (mTotal > 0 ? Math.round((mDone / mTotal) * 100) : 0)
-  const mComplete = isPrivate || (mTotal > 0 && mDone === mTotal)
-
   // Contract progress
   const cTotal    = p.contractSteps?.length ?? 0
   const cDone     = p.contractSteps?.filter((c) => isTruthy(c.status)).length ?? 0
@@ -414,11 +402,6 @@ export function ForecastCard({ project: p, dateMode }: { project: ForecastProjec
               {/* Storage */}
               <IconSlot done={p.storage} title="Storage">
                 <Package className="h-3.5 w-3.5 text-foreground" />
-              </IconSlot>
-  
-              {/* Machines */}
-              <IconSlot done={isPrivate || mDone > 0} pct={mPct} complete={mComplete} withProgress title={isPrivate ? "Machines & Attachments (not required)" : "Machines & Attachments"}>
-                <Truck className="h-3.5 w-3.5 text-foreground" />
               </IconSlot>
   
               {/* Contract */}

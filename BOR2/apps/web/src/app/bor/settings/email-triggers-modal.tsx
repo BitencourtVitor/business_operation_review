@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { format, parseISO } from "date-fns"
 import {
   AlertCircle, CalendarIcon, CalendarX, Check, ChevronDown, Clock, Eye, FileText, History,
-  Loader2, Mail, Plus, Search, Send, ShieldAlert, ShieldCheck, ShoppingCart, Users, X, FileSignature,
+  Hourglass, Loader2, Mail, Plus, Search, Send, ShieldAlert, ShieldCheck, ShoppingCart, Users, X, FileSignature,
 } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -23,6 +23,7 @@ import {
 } from "@/hooks/use-email-triggers"
 import type { EmailTrigger, TriggerParamDef } from "@/services/email-triggers.service"
 import { cn } from "@/lib/utils"
+import { DelayRules } from "./delay-rules"
 import { COMPANY_LABEL } from "@/lib/company"
 import type { Company } from "@/lib/company"
 
@@ -87,6 +88,7 @@ function TriggerIcon({ icon, className }: { icon: string; className?: string }) 
     : icon === "absence" ? CalendarX
     : icon === "permit" ? ShieldCheck
     : icon === "purchase" ? ShoppingCart
+    : icon === "delay" ? Hourglass
     : icon === "progress_release" ? FileSignature
     : Mail
   return <Glyph className={className} />
@@ -712,6 +714,8 @@ export function EmailTriggersModal({ open, onClose, module: moduleFilter }: Prop
                       </div>
                     </Block>
                   )}
+
+                  {selected.key === "hvac_delay_alerts" && <DelayRules users={users ?? []} />}
 
                   <CollapsibleBlock
                     title="Recipients"

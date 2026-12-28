@@ -21,11 +21,9 @@ import {
   MessageSquareText,
   Package,
   PlayCircle,
-  Puzzle,
   ShieldCheck,
   ShoppingCart,
   History,
-  Truck,
   Users,
   XCircle,
 } from "lucide-react"
@@ -73,7 +71,6 @@ function getCompletionPct(p: ForecastProject): number {
   if (p.permit?.length)        { total += p.permit.length;        done += p.permit.filter(s => isTruthy(s.status)).length }
   total++; if (p.qbTime)       done++
   total++; if (p.storage)      done++
-  if (p.machines?.length)      { total += p.machines.length;      done += p.machines.filter(m => isTruthy(m.status)).length }
   if (p.contractSteps?.length) { total += p.contractSteps.length; done += p.contractSteps.filter(c => isTruthy(c.status)).length }
   return total > 0 ? Math.round((done / total) * 100) : 0
 }
@@ -110,28 +107,6 @@ const CONTRACT_STEP_ORDER = [
   "Assinado",
 ]
 
-// ─── Machine icon resolution ──────────────────────────────────────────────────
-// Priority: boomlift image → forklift image → puzzle (attachment) → truck (generic)
-
-const ATTACHMENT_KEYWORDS = [
-  "attachment", "auger", "bucket", "forks", "fork", "jib",
-  "man basket", "basket", "work platform", "platform",
-  "truss", "pipe rack", "rack", "headache ball", "hook",
-]
-
-function MachineIcon({ title }: { title?: string | null }) {
-  if (!title) return <Truck className="h-6 w-6 shrink-0 text-muted-foreground" />
-  const t = title.toLowerCase()
-  if (t.includes("boomlift"))
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src="/images/boomlift.png" alt="Boomlift" className="h-7 w-7 shrink-0 object-contain" />
-  if (t.includes("forklift"))
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src="/images/forklift.png" alt="Forklift" className="h-7 w-7 shrink-0 object-contain" />
-  if (ATTACHMENT_KEYWORDS.some(k => t.includes(k)))
-    return <Puzzle className="h-5 w-5 shrink-0 text-muted-foreground" />
-  return <Truck className="h-5 w-5 shrink-0 text-muted-foreground" />
-}
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -190,7 +165,6 @@ export function ForecastProjectSheet({ project: p, open, onClose, dateMode }: Fo
   const hasBuilderLog = blDocs.length > 0
   const hasPermit    = (p.permit?.length ?? 0) > 0 || p.company === "hvac"
   const hasContract  = (p.contractSteps?.length ?? 0) > 0
-  const hasMachines  = (p.machines?.length ?? 0) > 0
 
   // Team label: prefer contract step teams, fallback to p.team
   const teams = p.contractSteps
@@ -480,51 +454,6 @@ export function ForecastProjectSheet({ project: p, open, onClose, dateMode }: Fo
                   </div>
                 ))
               })()}
-            </section>
-          )}
-
-          {/* ── Machines & Attachments ───────────────────────────────────────── */}
-          {hasMachines && (
-            <section>
-              <SectionLabel icon={<Truck className="h-3.5 w-3.5 text-muted-foreground" />}>
-                Machines &amp; Attachments
-              </SectionLabel>
-              {p.machineProvider && (
-                <p className="mb-3 text-xs text-muted-foreground">
-                  Provided by {p.machineProvider}
-                </p>
-              )}
-              <div className="flex flex-col gap-2">
-                {p.machines?.map((m, i) => {
-                  const isDispensed =
-                    m.status?.toLowerCase() === "dispensed" ||
-                    (!!m.unit && m.unit.length > 12 && !/^[A-Z0-9-]{1,10}$/i.test(m.unit))
-
-                  return (
-                    <div
-                      key={m.id ?? i}
-                      className="flex items-center gap-3 rounded-lg border bg-muted/40 px-3 py-2.5"
-                    >
-                      <MachineIcon title={m.title} />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium">{m.title || "—"}</p>
-                        {m.unit && (
-                          <p className={cn(
-                            "text-xs",
-                            isDispensed ? "italic text-amber-500" : "text-muted-foreground"
-                          )}>
-                            {isDispensed ? `Dispensed — ${m.unit}` : `Unit: ${m.unit}`}
-                          </p>
-                        )}
-                      </div>
-                      {isTruthy(m.status)
-                        ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" />
-                        : <XCircle      className="h-5 w-5 shrink-0 text-amber-400"   />
-                      }
-                    </div>
-                  )
-                })}
-              </div>
             </section>
           )}
 

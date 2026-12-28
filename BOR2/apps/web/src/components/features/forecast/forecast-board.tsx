@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useForecast } from "@/hooks/use-forecast"
 import type { ForecastDisplayStatus, ForecastProject } from "@bor2/shared"
 import { getForecastDisplayStatus, ON_BUILDERLOG } from "@bor2/shared"
-import { ArrowDown, ArrowUp, Building2, Calendar, CalendarDays, FileText, Flag, MapPin, Package, Search, SlidersHorizontal, TrendingUp, Truck, X } from "lucide-react"
+import { ArrowDown, ArrowUp, Building2, Calendar, CalendarDays, FileText, Flag, MapPin, Package, Search, SlidersHorizontal, TrendingUp, X } from "lucide-react"
 import { useMemo, useState } from "react"
 import { IconInput } from "@/components/common/icon-input"
 import { buscarObras } from "@/lib/busca-de-obra"
@@ -32,7 +32,6 @@ interface StatusToggles {
 interface IntegFilters {
   builderlog:   IntegMode
   qbTime:       IntegMode
-  machines:     IntegMode
   storage:      IntegMode
   contract:     IntegMode
 }
@@ -60,7 +59,7 @@ const STATUS_ROWS: { key: keyof StatusToggles; label: string; color: string }[] 
 const DEFAULT_STATUS: StatusToggles = { overdue: "on", planned: "on", active: "off", completed: "off" }
 // Na HVAC só a obra closed sai da visão padrão (HS-32): a open é a que está em andamento.
 const DEFAULT_STATUS_HVAC: StatusToggles = { ...DEFAULT_STATUS, active: "on" }
-const DEFAULT_INTEG: IntegFilters   = { builderlog: "all", qbTime: "all", machines: "all", storage: "all", contract: "all" }
+const DEFAULT_INTEG: IntegFilters   = { builderlog: "all", qbTime: "all", storage: "all", contract: "all" }
 
 const STATUS_METRIC_COLORS: Record<ForecastDisplayStatus, string> = {
   active:    "text-green-600 dark:text-green-400",
@@ -90,7 +89,6 @@ function isTruthy(v?: string | boolean | null): boolean {
 }
 
 function isBuilderLogDone(p: ForecastProject)  { const bl = (p.builderlog ?? []).filter(d => d.document !== ON_BUILDERLOG); return !!bl.length && bl.every(d => isTruthy(d.status)) }
-function isMachinesDone(p: ForecastProject)    { return !!p.machines?.length  && p.machines.every(m => isTruthy(m.status))  }
 function isContractDone(p: ForecastProject)    { return !!p.contractSteps?.length && p.contractSteps.every(c => isTruthy(c.status)) }
 
 function applyInteg(mode: IntegMode, done: boolean) {
@@ -193,7 +191,7 @@ function FiltersPopover(props: FiltersPopoverProps) {
     <Popover>
       <PopoverTrigger
         render={
-          <button className="flex h-8 w-[80px] items-center justify-between rounded-lg border border-input bg-transparent px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground dark:bg-input/30" />
+          <button className="flex h-7 w-[68px] items-center justify-between rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground" />
         }
       >
         <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -346,8 +344,6 @@ function FiltersPopover(props: FiltersPopoverProps) {
 
             <div className="flex flex-col gap-2">
               <SectionLabel>Internal Resources</SectionLabel>
-              <IntegRow label="Machines" value={integ.machines} onChange={v => onInteg("machines", v)}
-                icon={<Truck    className="h-4 w-4 text-muted-foreground" />} />
               <IntegRow label="Storage"  value={integ.storage}  onChange={v => onInteg("storage", v)}
                 icon={<Package  className="h-4 w-4 text-muted-foreground" />} />
               <IntegRow label="Contract" value={integ.contract} onChange={v => onInteg("contract", v)}
@@ -382,6 +378,7 @@ export function ForecastBoard({ title, metricsHref, company = "framing" }: {
   const [type, setType]         = useState<"all" | "building" | "lot">("all")
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc")
   const [search, setSearch]     = useState("")
+  const [searchOpen, setSearchOpen] = useState(false)
 
   const { data: projects, isLoading } = useForecast({
     year: year === "all" ? undefined : year,
@@ -466,7 +463,6 @@ export function ForecastBoard({ title, metricsHref, company = "framing" }: {
       // Integration filters
       if (!applyInteg(integ.qbTime,       p.qbTime))            return false
       if (!applyInteg(integ.builderlog,   isBuilderLogDone(p))) return false
-      if (!applyInteg(integ.machines,     isMachinesDone(p)))  return false
       if (!applyInteg(integ.storage,      p.storage))          return false
       if (!applyInteg(integ.contract,     isContractDone(p)))  return false
 
@@ -593,24 +589,32 @@ export function ForecastBoard({ title, metricsHref, company = "framing" }: {
             </div>
           </div>
 
-          {/* Search */}
-          <div className="col-span-2 flex flex-col gap-1 sm:col-auto">
-            <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Search</span>
-            <IconInput startIcon={Search} endIcon={search ? X : undefined} onEndIconClick={() => setSearch("")}
-              value={search} onChange={e => setSearch(e.target.value)} placeholder="Jobsite, lot, address..."
-              className="h-8 sm:w-40 2xl:w-56" />
-          </div>
-
-          {/* Filters */}
+          {/* Filters: a lupa e os filtros num grupo só, como barra. A busca abre flutuando embaixo. */}
           <div className="flex flex-col gap-1">
             <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Filters</span>
-            <FiltersPopover
-              status={status} integ={integ} client={client} location={location} type={type}
-              activeCount={activeCount} clientOpts={clientOpts} locationOpts={locationOpts}
-              onStatus={handleStatus} onInteg={handleInteg}
-              onClient={setClient} onLocation={setLocation} onType={setType}
-              onClear={clearFilters} integrations={!isHvac}
-            />
+            <div className="flex h-8 items-center rounded-lg border border-input bg-transparent p-0.5 dark:bg-input/30">
+              <Popover open={searchOpen} onOpenChange={setSearchOpen}>
+                <PopoverTrigger render={
+                  <button type="button" aria-label="Search"
+                    className={cn("flex h-7 w-8 items-center justify-center rounded-md transition-colors",
+                      search ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")} />
+                }>
+                  <Search className="h-3.5 w-3.5" />
+                </PopoverTrigger>
+                <PopoverContent align="end" sideOffset={6} className="w-72 p-2">
+                  <IconInput startIcon={Search} endIcon={search ? X : undefined} onEndIconClick={() => setSearch("")}
+                    value={search} onChange={e => setSearch(e.target.value)} placeholder="Search" autoFocus className="h-8" />
+                </PopoverContent>
+              </Popover>
+              <div className="h-4 w-px bg-border" />
+              <FiltersPopover
+                status={status} integ={integ} client={client} location={location} type={type}
+                activeCount={activeCount} clientOpts={clientOpts} locationOpts={locationOpts}
+                onStatus={handleStatus} onInteg={handleInteg}
+                onClient={setClient} onLocation={setLocation} onType={setType}
+                onClear={clearFilters} integrations={!isHvac}
+              />
+            </div>
           </div>
           </div>
           {metricsHref && <Link

@@ -31,6 +31,7 @@ import { CircleX, Power, PowerOff } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { MachineEvent, SiteRow } from "@/services/machines.service"
 import { EventForm } from "./_components/event-form"
+import { Tip } from "./_components/tip"
 import { money, statusOf } from "./_lib/status"
 
 // Machine Management: o Premium Machines dentro do BOR (migração decidida em 18/12/2026, ver
@@ -191,13 +192,17 @@ export default function MachinesPage() {
       <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row sm:gap-4">
       <nav aria-label="Machine Management"
         className={`flex shrink-0 gap-1 overflow-hidden rounded-xl border bg-card/40 p-1.5 max-sm:hidden sm:flex-col sm:p-2 sm:transition-[width] sm:duration-200 sm:ease-out ${navOpen ? "sm:w-44" : "sm:w-[3.25rem]"}`}>
-        {SECOES.map(s => ({ ...s, on: view === s.id, act: () => setView(s.id) })).map(s => (
-          <button key={s.id} type="button" onClick={s.act} aria-current={s.on ? "page" : undefined} title={navOpen ? undefined : s.label}
-            className={`flex h-9 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-sm whitespace-nowrap transition-colors hover:bg-muted ${s.on ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground"}`}>
-            <s.icon className="h-4 w-4 shrink-0" />
-            <span className={`transition-opacity duration-150 ${navOpen ? "opacity-100" : "sm:opacity-0"}`}>{s.label}</span>
-          </button>
-        ))}
+        {SECOES.map(s => ({ ...s, on: view === s.id, act: () => setView(s.id) })).map(s => {
+          const btn = (
+            <button key={s.id} type="button" onClick={s.act} aria-current={s.on ? "page" : undefined} aria-label={s.label}
+              className={`flex h-9 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-sm whitespace-nowrap transition-colors hover:bg-muted ${s.on ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground"}`}>
+              <s.icon className="h-4 w-4 shrink-0" />
+              <span className={`transition-opacity duration-150 ${navOpen ? "opacity-100" : "sm:opacity-0"}`}>{s.label}</span>
+            </button>
+          )
+          // Menu recolhido mostra só o ícone: o nome aparece no tooltip.
+          return navOpen ? btn : <Tip key={s.id} label={s.label} side="right">{btn}</Tip>
+        })}
         <button type="button" onClick={() => setNavOpen(!navOpen)} aria-label={navOpen ? "Collapse menu" : "Expand menu"}
           className="mt-auto flex h-9 shrink-0 items-center gap-2.5 max-sm:hidden rounded-md px-2.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted">
           {navOpen ? <PanelLeftClose className="h-4 w-4 shrink-0" /> : <PanelLeftOpen className="h-4 w-4 shrink-0" />}
@@ -230,7 +235,7 @@ export default function MachinesPage() {
                   const cost = data.periods.find(p => p.machineId === m.id && p.siteId === site && p.kind === "allocation" && !p.actualEnd && p.status !== "scheduled")?.cost
                   return (
                     <MachineRow key={m.id} m={m} onOpen={() => setOpen(m)}
-                      aside={cost ? <span className="shrink-0 text-xs font-medium tabular-nums" title="Estimated cost so far">{money(cost)}</span> : null} />
+                      aside={cost ? <Tip label="Estimated cost so far"><span className="shrink-0 text-xs font-medium tabular-nums">{money(cost)}</span></Tip> : null} />
                   )
                 })}
                 {upcoming.length > 0 && <p className="px-2 pt-2 text-xs font-medium text-muted-foreground">Coming up</p>}
@@ -329,11 +334,11 @@ export default function MachinesPage() {
                       <Button size="icon" variant="ghost" className="h-7 w-7 opacity-60 group-hover:opacity-100" aria-label={`Edit ${m.unitNumber}`}
                         disabled={!row} onClick={() => row && setMForm(row)}><Pencil className="h-3.5 w-3.5" /></Button>
                       {!m.active ? (
-                        <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Reactivate ${m.unitNumber}`} title="Reactivate"
-                          onClick={() => setActive.mutate({ id: m.id, ativo: true })}><Power className="h-3.5 w-3.5" /></Button>
+                        <Tip label="Reactivate"><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Reactivate ${m.unitNumber}`}
+                          onClick={() => setActive.mutate({ id: m.id, ativo: true })}><Power className="h-3.5 w-3.5" /></Button></Tip>
                       ) : m.currentStatus === "allocated" || m.currentStatus === "exceeded" ? (
-                        <Button size="icon" variant="ghost" className="h-7 w-7 opacity-60 group-hover:opacity-100" aria-label={`Deactivate ${m.unitNumber}`} title="Deactivate"
-                          onClick={() => setBlocked(m)}><PowerOff className="h-3.5 w-3.5" /></Button>
+                        <Tip label="Deactivate"><Button size="icon" variant="ghost" className="h-7 w-7 opacity-60 group-hover:opacity-100" aria-label={`Deactivate ${m.unitNumber}`}
+                          onClick={() => setBlocked(m)}><PowerOff className="h-3.5 w-3.5" /></Button></Tip>
                       ) : (
                         <HoldButton tone="danger" aria-label={`Hold to deactivate ${m.unitNumber}`} onConfirmar={() => setActive.mutate({ id: m.id, ativo: false })} className="h-7 w-7">
                           <PowerOff className="h-3.5 w-3.5" />

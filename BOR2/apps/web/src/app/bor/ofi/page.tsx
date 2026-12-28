@@ -34,7 +34,7 @@ import {
 } from "recharts"
 import {
   ArrowUpDown, BarChart3, Calendar, ClipboardList,
-  FileText, Info, Layers, Loader2, TableIcon, TrendingUp, Truck, X,
+  FileText, Info, Layers, Loader2, TableIcon, TrendingUp, X,
 } from "lucide-react"
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -99,7 +99,6 @@ type TrendPoint = {
   month:     string
   total:     number
   fieldwire: number
-  machines:  number
   contract:  number
   systems:   number
 }
@@ -217,7 +216,6 @@ type SortKey =
   | "projectName"
   | "totalScore"
   | "fieldwireScore"
-  | "machinesScore"
   | "contractScore"
   | "systemsScore"
 
@@ -262,9 +260,14 @@ export default function OFIPage() {
     else openPanel()
   }
 
-  const { data: allData = [], isLoading } = useOfi(
+  const { data: rawData, isLoading } = useOfi(
     year ? { year: Number(year) } : undefined
   )
+  // Machines saiu do OFI (28/12/2026). O que foi gravado antes segue no banco; aqui o total
+  // é refeito sem Machines em todos os meses, para a série continuar comparável (máx. 5).
+  const allData = useMemo(() => (rawData ?? []).map(r => (
+    { ...r, totalScore: round2(r.fieldwireScore + r.contractScore + r.systemsScore) }
+  )), [rawData])
 
   // ── Filter options ────────────────────────────────────────────────────────
 
@@ -293,15 +296,16 @@ export default function OFIPage() {
   // O total é a soma dos quatro componentes já arredondados, então os cards sempre fecham com ele.
   const kpis = useMemo(() => {
     if (!filtered.length)
-      return { total: 0, fieldwire: 0, machines: 0, contract: 0, systems: 0 }
+      return { total: 0, fieldwire: 0, contract: 0, systems: 0 }
     const byMonth = new Map<number, typeof filtered>()
     for (const r of filtered) byMonth.set(r.referenceMonth, [...(byMonth.get(r.referenceMonth) ?? []), r])
     const months = [...byMonth.values()]
     const avg = (pick: (r: (typeof filtered)[number]) => number) =>
       round2(months.reduce((s, rows) => s + rows.reduce((t, r) => t + pick(r), 0) / rows.length, 0) / months.length)
-    const fieldwire = avg(r => r.fieldwireScore), machines = avg(r => r.machinesScore)
+    const fieldwire = avg(r => r.fieldwireScore)
     const contract = avg(r => r.contractScore), systems = avg(r => r.systemsScore)
-    return { total: round2(fieldwire + machines + contract + systems), fieldwire, machines, contract, systems }
+    // Machines saiu do OFI (28/12/2026): segue gravado, mas fora do total (máx. 5).
+    return { total: round2(fieldwire + contract + systems), fieldwire, contract, systems }
   }, [filtered])
 
   // ── Monthly trend ─────────────────────────────────────────────────────────
@@ -309,14 +313,13 @@ export default function OFIPage() {
   const trendData = useMemo(() => {
     const map: Record<
       number,
-      { sum: number; fw: number; mc: number; ct: number; sy: number; n: number }
+      { sum: number; fw: number; ct: number; sy: number; n: number }
     > = {}
     allData.forEach(r => {
       const m = r.referenceMonth
-      if (!map[m]) map[m] = { sum: 0, fw: 0, mc: 0, ct: 0, sy: 0, n: 0 }
+      if (!map[m]) map[m] = { sum: 0, fw: 0, ct: 0, sy: 0, n: 0 }
       map[m].sum += r.totalScore
       map[m].fw  += r.fieldwireScore
-      map[m].mc  += r.machinesScore
       map[m].ct  += r.contractScore
       map[m].sy  += r.systemsScore
       map[m].n++
@@ -327,7 +330,6 @@ export default function OFIPage() {
         month:     shortMonth(Number(m)),
         total:     round2(v.sum / v.n),
         fieldwire: round2(v.fw  / v.n),
-        machines:  round2(v.mc  / v.n),
         contract:  round2(v.ct  / v.n),
         systems:   round2(v.sy  / v.n),
       }))
@@ -336,7 +338,7 @@ export default function OFIPage() {
   // ── Aspect config ─────────────────────────────────────────────────────────
 
   const aspects: {
-    key:   "fieldwire" | "machines" | "contract" | "systems"
+    key:   "fieldwire" | "contract" | "systems"
     label: string
     color: string
     max:   number
@@ -347,11 +349,6 @@ export default function OFIPage() {
       key: "fieldwire", label: "BuilderLog", color: "#3b82f6", max: 2,
       icon: <ClipboardList className="h-3.5 w-3.5" />,
       tip:  "Document completion in BuilderLog (max 2).",
-    },
-    {
-      key: "machines", label: "Machines", color: "#10b981", max: 2,
-      icon: <Truck className="h-3.5 w-3.5" />,
-      tip:  "Proportion of equipment marked scheduled or dispensed (max 2).",
     },
     {
       key: "contract", label: "Contract", color: "#f59e0b", max: 2,
@@ -369,7 +366,6 @@ export default function OFIPage() {
 
   const aspectData = [
     { name: "BuilderLog", pct: round2(kpis.fieldwire / 2 * 100) },
-    { name: "Machines",  pct: round2(kpis.machines  / 2 * 100) },
     { name: "Contract",  pct: round2(kpis.contract  / 2 * 100) },
     { name: "Systems",   pct: round2(kpis.systems   / 1 * 100) },
   ]
@@ -486,10 +482,10 @@ export default function OFIPage() {
                 data={trendData}
                 dataKey="total"
                 name="OFI Total"
-                max={7}
+                max={5}
                 score={kpis.total}
                 label="OFI Total"
-                tip="Average total score (max 7). Combines BuilderLog, Machines, Contract and Systems."
+                tip="Average total score (max 5). Combines BuilderLog, Contract and Systems."
                 icon={<BarChart3 className="h-3.5 w-3.5" />}
                 primaryAtMax
               />
@@ -517,7 +513,7 @@ export default function OFIPage() {
                   <TooltipTrigger className="ml-auto cursor-default">
                     <Info className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-40 transition-opacity hover:opacity-100" />
                   </TooltipTrigger>
-                  <TooltipContent side="top">Average total OFI score per month (max 7).</TooltipContent>
+                  <TooltipContent side="top">Average total OFI score per month (max 5).</TooltipContent>
                 </Tooltip>
               </div>
               <div className="min-h-0 flex-1 [&_text]:fill-muted-foreground">
@@ -531,7 +527,7 @@ export default function OFIPage() {
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} vertical={false} />
                     <XAxis dataKey="month" tick={tick} axisLine={false} tickLine={false} />
-                    <YAxis domain={[0, 7]} ticks={[0, 1, 2, 3, 4, 5, 6, 7]} tick={tick} axisLine={false} tickLine={false} />
+                    <YAxis domain={[0, 5]} ticks={[0, 1, 2, 3, 4, 5]} tick={tick} axisLine={false} tickLine={false} />
                     <RechartsTooltip content={<ChartTooltip />} cursor={cursor} />
                     <Area
                       type="monotone"
@@ -613,17 +609,12 @@ export default function OFIPage() {
                     <SortableHead
                       label="TOT"       sortKey="totalScore"
                       current={sortKey} dir={sortDir} onSort={handleSort}
-                      center tip="Combined OFI score (max 7)"
+                      center tip="Combined OFI score (max 5)"
                     />
                     <SortableHead
                       label="BL"        sortKey="fieldwireScore"
                       current={sortKey} dir={sortDir} onSort={handleSort}
                       center tip="BuilderLog: document completion (max 2)"
-                    />
-                    <SortableHead
-                      label="MC"        sortKey="machinesScore"
-                      current={sortKey} dir={sortDir} onSort={handleSort}
-                      center tip="Machines: equipment scheduling rate (max 2)"
                     />
                     <SortableHead
                       label="CT"        sortKey="contractScore"
@@ -640,7 +631,7 @@ export default function OFIPage() {
                 <TableBody>
                   {sorted.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="py-12 text-center text-xs text-muted-foreground">
+                      <TableCell colSpan={5} className="py-12 text-center text-xs text-muted-foreground">
                         No data for the selected period.
                       </TableCell>
                     </TableRow>
@@ -651,15 +642,12 @@ export default function OFIPage() {
                           {p.projectName}
                         </TableCell>
                         <TableCell className="px-1 text-center text-xs">
-                          <span className={`font-semibold tabular-nums ${scoreColor(p.totalScore, 7, true)}`}>
+                          <span className={`font-semibold tabular-nums ${scoreColor(p.totalScore, 5, true)}`}>
                             {p.totalScore}
                           </span>
                         </TableCell>
                         <TableCell className="px-1 text-center text-xs">
                           <span className={scoreColor(p.fieldwireScore, 2)}>{p.fieldwireScore}</span>
-                        </TableCell>
-                        <TableCell className="px-1 text-center text-xs">
-                          <span className={scoreColor(p.machinesScore, 2)}>{p.machinesScore}</span>
                         </TableCell>
                         <TableCell className="px-1 text-center text-xs">
                           <span className={scoreColor(p.contractScore, 2)}>{p.contractScore}</span>
