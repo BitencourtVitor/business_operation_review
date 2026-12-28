@@ -590,10 +590,8 @@ func AllocationCreditsReport(src MachinesReportSource, q ReportQuery, now time.T
 				if b <= a {
 					continue
 				}
-				days := 0
-				if b-a > dayMs {
-					days = int((b - a) / dayMs)
-				}
+				// Mesma conta do custo (MA-13): dias úteis inteiros, só acima de 24 h.
+				days := creditDays(start.EventDate, until, []maintenancePeriod{p})
 				r.MaintenanceCreditDays += days
 				r.MaintenancePeriods = append(r.MaintenancePeriods, CreditMaintenance{
 					Start: isoMs(time.UnixMilli(a)), End: isoMs(time.UnixMilli(b)), Days: days,
