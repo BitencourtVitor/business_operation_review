@@ -58,6 +58,8 @@ const STATUS_ROWS: { key: keyof StatusToggles; label: string; color: string }[] 
 ]
 
 const DEFAULT_STATUS: StatusToggles = { overdue: "on", planned: "on", active: "off", completed: "off" }
+// Na HVAC só a obra closed sai da visão padrão (HS-32): a open é a que está em andamento.
+const DEFAULT_STATUS_HVAC: StatusToggles = { ...DEFAULT_STATUS, active: "on" }
 const DEFAULT_INTEG: IntegFilters   = { builderlog: "all", qbTime: "all", machines: "all", storage: "all", contract: "all" }
 
 const STATUS_METRIC_COLORS: Record<ForecastDisplayStatus, string> = {
@@ -369,10 +371,11 @@ export function ForecastBoard({ title, metricsHref, company = "framing" }: {
   company?: "framing" | "hvac"
 }) {
   const isHvac = company === "hvac"
+  const defaultStatus = isHvac ? DEFAULT_STATUS_HVAC : DEFAULT_STATUS
   const [year, setYear]         = useState<number | "all">("all")
   const [month, setMonth]       = useState<number | "all">("all")
   const [dateMode, setDateMode] = useState<DateMode>("start")
-  const [status, setStatus]     = useState<StatusToggles>(DEFAULT_STATUS)
+  const [status, setStatus]     = useState<StatusToggles>(defaultStatus)
   const [integ, setInteg]       = useState<IntegFilters>(DEFAULT_INTEG)
   const [client, setClient]     = useState("all")
   const [location, setLocation] = useState<string[]>([])
@@ -393,16 +396,16 @@ export function ForecastBoard({ title, metricsHref, company = "framing" }: {
   // Active filter count
   const activeCount = useMemo(() => {
     let n = 0
-    ;(Object.keys(DEFAULT_STATUS) as (keyof StatusToggles)[]).forEach(k => { if (status[k] !== DEFAULT_STATUS[k]) n++ })
+    ;(Object.keys(DEFAULT_STATUS) as (keyof StatusToggles)[]).forEach(k => { if (status[k] !== defaultStatus[k]) n++ })
     Object.values(integ).forEach(v => { if (v !== "all") n++ })
     if (client !== "all") n++
     if (location.length > 0) n++
     if (type !== "all") n++
     return n
-  }, [status, integ, client, location, type])
+  }, [status, integ, client, location, type, defaultStatus])
 
   function clearFilters() {
-    setStatus(DEFAULT_STATUS)
+    setStatus(defaultStatus)
     setInteg(DEFAULT_INTEG)
     setClient("all")
     setLocation([])
