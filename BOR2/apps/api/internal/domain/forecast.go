@@ -31,6 +31,16 @@ type ForecastPermitStep struct {
 	ID     int64   `json:"id"`
 	Step   string  `json:"step"`
 	Status *string `json:"status"`
+	DoneAt *string `json:"doneAt"`
+}
+
+// ForecastPurchase é uma compra de material da obra da HVAC (HS-32).
+type ForecastPurchase struct {
+	ID          int64   `json:"id"`
+	Stage       *string `json:"stage"`
+	Description string  `json:"description"`
+	EstimatedOn *string `json:"estimatedOn"`
+	PurchasedOn *string `json:"purchasedOn"`
 }
 
 type ForecastMachineDoc struct {
@@ -110,6 +120,7 @@ type ForecastProject struct {
 	Machines          []ForecastMachineDoc     `json:"machines,omitempty"`
 	ContractSteps     []ForecastContractStepDoc `json:"contractSteps,omitempty"`
 	Permit            []ForecastPermitStep     `json:"permit,omitempty"`
+	Purchases         []ForecastPurchase       `json:"purchases,omitempty"`
 	BuilderLog        []ForecastBuilderLogDoc  `json:"builderlog"`
 	CreatedAt         time.Time      `json:"createdAt"`
 	UpdatedAt         time.Time      `json:"updatedAt"`

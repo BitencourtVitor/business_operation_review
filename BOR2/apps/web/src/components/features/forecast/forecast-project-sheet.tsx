@@ -23,6 +23,7 @@ import {
   PlayCircle,
   Puzzle,
   ShieldCheck,
+  ShoppingCart,
   Truck,
   Users,
   XCircle,
@@ -31,6 +32,9 @@ import { cn } from "@/lib/utils"
 import { useEffect, useState } from "react"
 import { ObsCredit, ObsHistoryPanel } from "./obs-history"
 import { DateHistoryPanel } from "./date-history"
+import { PermitLink } from "./permit-link"
+import { HvacPrep } from "./hvac-prep"
+import { HvacPurchases } from "./hvac-purchases"
 
 // Date history stays built but hidden: nobody asked for it and it adds noise to the modal.
 // Flip to true to bring the button and the panel back.
@@ -182,7 +186,7 @@ export function ForecastProjectSheet({ project: p, open, onClose, dateMode }: Fo
   const onBuilderLog  = blDocs.some(d => d.document === ON_BUILDERLOG && isTruthy(d.status))
   const blCats        = blDocs.filter(d => d.document !== ON_BUILDERLOG)
   const hasBuilderLog = blDocs.length > 0
-  const hasPermit    = (p.permit?.length ?? 0) > 0
+  const hasPermit    = (p.permit?.length ?? 0) > 0 || p.company === "hvac"
   const hasContract  = (p.contractSteps?.length ?? 0) > 0
   const hasMachines  = (p.machines?.length ?? 0) > 0
 
@@ -257,8 +261,8 @@ export function ForecastProjectSheet({ project: p, open, onClose, dateMode }: Fo
               </div>
             )}
 
-            {/* Team */}
-            <div
+            {/* Team (a HVAC não tem equipe por contrato) */}
+            {p.company !== "hvac" && <div
               className={cn(
                 "flex items-center gap-1.5 text-xs",
                 teamLabel
@@ -268,7 +272,7 @@ export function ForecastProjectSheet({ project: p, open, onClose, dateMode }: Fo
             >
               <Users className="h-3 w-3 shrink-0" />
               <span>{teamLabel ?? "No team assigned"}</span>
-            </div>
+            </div>}
           </div>
         </div>
 
@@ -281,12 +285,13 @@ export function ForecastProjectSheet({ project: p, open, onClose, dateMode }: Fo
               Overview
             </SectionLabel>
 
-            <div className="mb-2 grid grid-cols-3 gap-2">
-              {([
-                { Icon: Flag,           label: "Beams", value: p.previousBeamsDate },
+            <div className={cn("mb-2 grid gap-2", p.company === "hvac" ? "grid-cols-2" : "grid-cols-3")}>
+              {[
+                // A HVAC não tem Beams (HS-32).
+                ...(p.company === "hvac" ? [] : [{ Icon: Flag, label: "Beams", value: p.previousBeamsDate }]),
                 { Icon: CalendarDays,   label: "Start", value: p.startDate         },
                 { Icon: CalendarCheck2, label: "End",   value: p.endDate           },
-              ] as const).map(({ Icon, label, value }) => (
+              ].map(({ Icon, label, value }) => (
                 <div
                   key={label}
                   className="flex flex-col items-center gap-1.5 rounded-lg border bg-muted/40 px-2 py-3 text-center"
@@ -375,15 +380,25 @@ export function ForecastProjectSheet({ project: p, open, onClose, dateMode }: Fo
           {hasPermit && (
             <section>
               <SectionLabel icon={<ShieldCheck className="h-3.5 w-3.5" />}>
-                Permit
+                {p.company === "hvac" ? "Preparation" : "Permit"}
               </SectionLabel>
-              <div className="flex flex-col gap-2">
+              {/* Na HVAC a obra se vincula à linha do Permit Control daqui (HS-32). */}
+              {p.company === "hvac" && <div className="mb-2"><PermitLink project={p} /></div>}
+              {p.company === "hvac" ? <HvacPrep project={p} /> : <div className="flex flex-col gap-2">
                 {p.permit?.map((step, i) => (
                   <CheckRow key={step.id ?? i} done={isTruthy(step.status)}>
                     <span className="flex-1 text-[13px] leading-snug">{step.step || "—"}</span>
                   </CheckRow>
                 ))}
-              </div>
+              </div>}
+            </section>
+          )}
+
+          {/* ── Compras de material (HVAC, HS-32) ─────────────────────────────── */}
+          {p.company === "hvac" && (
+            <section>
+              <SectionLabel icon={<ShoppingCart className="h-3.5 w-3.5" />}>Material purchases</SectionLabel>
+              <HvacPurchases project={p} />
             </section>
           )}
 

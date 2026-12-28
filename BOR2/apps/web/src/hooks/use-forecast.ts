@@ -116,6 +116,18 @@ export function useSaveHVACJobsite() {
   })
 }
 
+export function useSetPrepStep() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, step, doneAt }: { id: string; step: string; doneAt: string | null }) =>
+      forecastService.setPrepStep(id, step, doneAt),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["forecast"] })
+      qc.invalidateQueries({ queryKey: ["permits"] })
+    },
+  })
+}
+
 export function useSetHVACPurchase() {
   const qc = useQueryClient()
   return useMutation({

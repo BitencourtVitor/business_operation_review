@@ -15,6 +15,18 @@ export interface ForecastPermitStep {
   id?: number
   step?: string
   status?: string | null
+  /** Quando a etapa foi feita (HS-32). Meia-noite em Massachusetts = só o dia. */
+  doneAt?: string | null
+}
+
+export type HVACPurchaseStage = "rough" | "air_handler" | "condenser" | "finish"
+
+export interface ForecastPurchase {
+  id: number
+  stage: HVACPurchaseStage | null
+  description: string
+  estimatedOn: string | null
+  purchasedOn: string | null
 }
 
 export interface ForecastMachineItem {
@@ -98,6 +110,8 @@ export interface ForecastProject {
   machines?: ForecastMachineItem[]
   contractSteps?: ForecastContractStep[]
   permit?: ForecastPermitStep[]
+  /** Compras de material da HVAC (HS-32). */
+  purchases?: ForecastPurchase[]
   builderlog?: ForecastBuilderLogDoc[]
   createdAt: string
   updatedAt: string

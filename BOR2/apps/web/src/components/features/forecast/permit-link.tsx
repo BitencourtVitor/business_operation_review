@@ -2,15 +2,14 @@
 
 import { useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Ban, CheckCircle2, Circle, Link2, Loader2, Search, Unlink } from "lucide-react"
+import { Link2, Loader2, Search, Unlink } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { usePermits } from "@/hooks/use-permits"
 import { permitService } from "@/services/permit.service"
 import type { ForecastProject } from "@bor2/shared"
 
 // O Permit da obra vem do Permit Control (23/11/2026): aqui só se escolhe a
-// linha de lá que é desta obra. As etapas são marcadas pelas datas da linha,
-// no banco, e não se editam mais por aqui.
+// linha de lá que é desta obra. As etapas aparecem no painel da obra, logo abaixo.
 export function PermitLink({ project }: { project: ForecastProject }) {
   const qc = useQueryClient()
   const { data: permits = [] } = usePermits()
@@ -18,7 +17,6 @@ export function PermitLink({ project }: { project: ForecastProject }) {
   const [query, setQuery] = useState("")
   const [error, setError] = useState("")
   const linked = permits.find(r => r.projectId === project.id)
-  const steps = project.permit ?? []
 
   const link = useMutation({
     mutationFn: (permitId: string | null) => permitService.link(project.id, permitId),
@@ -38,10 +36,6 @@ export function PermitLink({ project }: { project: ForecastProject }) {
 
   return (
     <div className="flex h-full flex-col gap-2">
-      <div className="flex items-center">
-        <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Permit</span>
-        <span className="ml-auto text-[11px] text-muted-foreground">from Permit Control</span>
-      </div>
 
       <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2">
         <span className="min-w-0 flex-1 truncate text-[13px]">
@@ -86,20 +80,6 @@ export function PermitLink({ project }: { project: ForecastProject }) {
         )}
       </div>
       {error && <p className="text-xs text-destructive">{error}</p>}
-
-      <div className="flex flex-col gap-0.5">
-        {steps.map(s => {
-          const v = String(s.status ?? "").toLowerCase()
-          return (
-            <div key={s.id} className="flex items-center gap-2 px-1 py-1 text-[13px]">
-              {v === "dispensed" ? <Ban className="h-3.5 w-3.5 text-muted-foreground" />
-                : v ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                  : <Circle className="h-3.5 w-3.5 text-muted-foreground/50" />}
-              {s.step}
-            </div>
-          )
-        })}
-      </div>
     </div>
   )
 }

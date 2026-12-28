@@ -164,7 +164,11 @@ export default function MachinesPage() {
           <p className="text-xs text-muted-foreground">Where every machine is, what it is doing and what it costs.</p>
         </div>
         {/* Busca única da página (MA-20): filtra a seção aberta; no mapa, lista as obras e leva até a escolhida. */}
-        <div className="relative z-40 w-full sm:w-80">
+        {/* No celular as seções viram um seletor ao lado da busca, e o menu lateral some: sobra espaço para o mapa. */}
+        <div className="flex w-full gap-2 sm:w-auto">
+        <IconSelect icon={SECOES.find(s => s.id === view)?.icon ?? MapIcon} value={view} onChange={v => setView(v as typeof view)}
+          className="w-36 shrink-0 sm:hidden" options={SECOES.map(s => ({ value: s.id, label: s.label }))} />
+        <div className="relative z-40 min-w-0 flex-1 sm:w-80 sm:flex-none">
           <FieldInput icon={Search} value={query} onChange={setQuery} placeholder={BUSCA[view]} aria-label="Search" />
           {view === "map" && query && (
             <div className={`${FLOAT} absolute top-full right-0 left-0 mt-1.5 grid max-h-80 gap-0.5 overflow-y-auto p-1.5`}>
@@ -180,12 +184,13 @@ export default function MachinesPage() {
             </div>
           )}
         </div>
+        </div>
       </div>
 
       {/* Duas sidebars: a do BOR por fora e esta, das máquinas, por dentro do conteúdo. */}
       <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row sm:gap-4">
       <nav aria-label="Machine Management"
-        className={`flex shrink-0 gap-1 overflow-hidden rounded-xl border bg-card/40 p-1.5 max-sm:overflow-x-auto sm:flex-col sm:p-2 sm:transition-[width] sm:duration-200 sm:ease-out ${navOpen ? "sm:w-44" : "sm:w-[3.25rem]"}`}>
+        className={`flex shrink-0 gap-1 overflow-hidden rounded-xl border bg-card/40 p-1.5 max-sm:hidden sm:flex-col sm:p-2 sm:transition-[width] sm:duration-200 sm:ease-out ${navOpen ? "sm:w-44" : "sm:w-[3.25rem]"}`}>
         {SECOES.map(s => ({ ...s, on: view === s.id, act: () => setView(s.id) })).map(s => (
           <button key={s.id} type="button" onClick={s.act} aria-current={s.on ? "page" : undefined} title={navOpen ? undefined : s.label}
             className={`flex h-9 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-sm whitespace-nowrap transition-colors hover:bg-muted ${s.on ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground"}`}>

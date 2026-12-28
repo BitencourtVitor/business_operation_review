@@ -13,6 +13,7 @@ import {
   MapPin,
   Package,
   PlayCircle,
+  ShieldCheck,
   Truck,
   Users,
 } from "lucide-react"
@@ -233,7 +234,12 @@ export function ForecastCard({ project: p, dateMode }: { project: ForecastProjec
   const displayStatus = getForecastDisplayStatus(p, dateMode)
   const cfg = STATUS_CONFIG[displayStatus]
   const StatusIcon = cfg.Icon
-  const { pct } = getCompletionMetrics(p)
+  // Obra da HVAC (HS-32): sem Beams nem integrações da Framing; o preparo é o Permit.
+  const isHvac      = p.company === "hvac"
+  const permitSteps = p.permit ?? []
+  const permitDone  = permitSteps.filter((s) => isTruthy(s.status)).length
+  const permitPct   = permitSteps.length ? Math.round((permitDone / permitSteps.length) * 100) : 0
+  const pct = isHvac ? permitPct : getCompletionMetrics(p).pct
   const colors = hovered ? cfg.vivid : cfg.muted
   const barColor = getBarColor(displayStatus, pct, hovered)
 
@@ -363,16 +369,16 @@ export function ForecastCard({ project: p, dateMode }: { project: ForecastProjec
             )}
 
             {/* Contract icon + Team */}
-            <div className={`flex items-center gap-1 text-xs ${teamLabel ? "text-foreground" : "font-semibold text-amber-500 dark:text-amber-400"}`}>
+            {!isHvac && <div className={`flex items-center gap-1 text-xs ${teamLabel ? "text-foreground" : "font-semibold text-amber-500 dark:text-amber-400"}`}>
               {cComplete && (
                 <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-500" />
               )}
               <Users className="h-3 w-3 shrink-0" />
               <span className="truncate">{teamLabel ?? "No team assigned"}</span>
-            </div>
+            </div>}
 
             {/* Machine provider */}
-            {p.machineProvider && (
+            {!isHvac && p.machineProvider && (
               <div className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Truck className="h-3 w-3 shrink-0" />
                 <span className="truncate">{p.machineProvider}</span>
@@ -382,6 +388,12 @@ export function ForecastCard({ project: p, dateMode }: { project: ForecastProjec
 
           {/* Right column: icon grid */}
           <div className="flex flex-col items-center gap-1.5">
+            {isHvac ? (
+              <IconSlot done={permitDone > 0} pct={permitPct} complete={permitSteps.length > 0 && permitDone === permitSteps.length} withProgress
+                title={`Permit: ${permitDone}/${permitSteps.length} steps`}>
+                <ShieldCheck className="h-3.5 w-3.5 text-foreground" />
+              </IconSlot>
+            ) : (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 28px)", gap: 6 }}>
               {/* BuilderLog */}
               <IconSlot done={blDone > 0} pct={blPct} complete={blComplete} withProgress title={`BuilderLog: ${blDone}/${blTotal} documents`}>
@@ -414,11 +426,12 @@ export function ForecastCard({ project: p, dateMode }: { project: ForecastProjec
                 <FileText className="h-3.5 w-3.5 text-foreground" />
               </IconSlot>
             </div>
+            )}
 
             {/* Abaixo da linha fica o selo da empresa parceira no mesmo
                 endereço (vínculo por forecast_sites). Não é etapa da obra e não
                 entra em nota. */}
-            {linkedCompany && (
+            {!isHvac && linkedCompany && (
               <>
                 <div className="w-full border-t" />
                 <div style={{ display: "flex", gap: 6 }}>
@@ -443,8 +456,8 @@ export function ForecastCard({ project: p, dateMode }: { project: ForecastProjec
         </div>
 
         {/* ── Date row ── */}
-        <div className="grid grid-cols-3 gap-1.5 border-t pt-2.5">
-          <DateCell icon={Flag}           value={p.previousBeamsDate} label="Beams" />
+        <div className={cn("grid gap-1.5 border-t pt-2.5", isHvac ? "grid-cols-2" : "grid-cols-3")}>
+          {!isHvac && <DateCell icon={Flag} value={p.previousBeamsDate} label="Beams" />}
           <DateCell icon={CalendarDays}   value={p.startDate}         label="Start" />
           <DateCell icon={CalendarCheck2} value={p.endDate}           label="End"   />
         </div>

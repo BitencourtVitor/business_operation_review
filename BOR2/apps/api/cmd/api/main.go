@@ -168,6 +168,8 @@ func main() {
 	pcgProjectsHandler := handler.NewPCGProjectsHandler(db)
 	pcgBidFormHandler := handler.NewPCGBidFormHandler(db)
 	hvacStagesHandler := handler.NewHVACStagesHandler(db)
+	hvacPrepHandler := handler.NewHVACPrepHandler(db)
+	hvacPurchasesHandler := handler.NewHVACPurchasesHandler(db)
 	catalogHandler := handler.NewForecastCatalogHandler(db, auditService)
 	buildingsHandler := handler.NewBuildingsHandler(db, auditService)
 	aiSQLLLM := service.NewOpenRouterClient(cfg.AI.OpenRouterKey, cfg.AI.SQLModel)
@@ -355,6 +357,10 @@ func main() {
 	// Antes de "/:id" para o caminho fixo não ser comido pelo curinga.
 	forecast.Get("/hvac-actuals", hvacStagesHandler.ListActuals)
 	forecast.Patch("/:id/hvac-stages", hvacStagesHandler.Update)
+	forecast.Patch("/:id/prep", middleware.RequirePermission(db, "forecast_hvac", "write"), hvacPrepHandler.Update)
+	forecast.Post("/:id/purchases", middleware.RequirePermission(db, "forecast_hvac", "write"), hvacPurchasesHandler.Create)
+	forecast.Put("/purchases/:pid", middleware.RequirePermission(db, "forecast_hvac", "write"), hvacPurchasesHandler.Update)
+	forecast.Delete("/purchases/:pid", middleware.RequirePermission(db, "forecast_hvac", "write"), hvacPurchasesHandler.Delete)
 	forecast.Put("/:id/hvac-actuals/:stage", hvacStagesHandler.SetActual)
 	forecast.Put("/:id/hvac-purchase/:stage", hvacStagesHandler.SetPurchase)
 	forecast.Put("/:id", forecastHandler.Update)
@@ -802,6 +808,11 @@ func main() {
 		Email:      emailSender,
 		Recipients: alertRecipients,
 	})
+	hvacPurchaseAlertsJob := jobs.NewHVACPurchaseAlertsJob(jobs.ForecastAlertsConfig{
+		DB:       db,
+		Email:    emailSender,
+		Triggers: emailTriggerService,
+	})
 	workersCompReviewJob := jobs.NewWorkersCompReviewJob(workersCompReviewService)
 
 	qbSyncJob := jobs.NewQBSyncJob(jobs.QBSyncConfig{
@@ -823,7 +834,7 @@ func main() {
 
 	storageSyncJob := jobs.NewStorageSyncJob(db, os.Getenv("PREMIUM_STORAGE_URL"), os.Getenv("PREMIUM_STORAGE_KEY"))
 
-	scheduler := jobs.NewScheduler(alertsJob, permitAlertsJob, workersCompReviewJob, qbSyncJob, builderLogSyncJob, progressReleaseJob, machinesSyncJob, storageSyncJob)
+	scheduler := jobs.NewScheduler(alertsJob, permitAlertsJob, hvacPurchaseAlertsJob, workersCompReviewJob, qbSyncJob, builderLogSyncJob, progressReleaseJob, machinesSyncJob, storageSyncJob)
 	go scheduler.Start(jobCtx)
 
 	// ── Graceful Shutdown ─────────────────────────────────────────────────────

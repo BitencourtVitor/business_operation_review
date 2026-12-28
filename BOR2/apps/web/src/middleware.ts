@@ -49,7 +49,7 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(BUILDERLOG_LOGIN, 307)
   }
 
-  // O HVAC Forecast acabou (HS-21): a página da HVAC é o Schedule and Material.
+  // Endereço antigo do HVAC Forecast (HS-21). Desde a HS-32 o HVAC Forecast mora em /bor/hvac-schedule.
   if (req.nextUrl.pathname === "/bor/hvac-forecast" || req.nextUrl.pathname.startsWith("/bor/hvac-forecast/")) {
     const url = req.nextUrl.clone()
     url.pathname = "/bor/hvac-schedule"

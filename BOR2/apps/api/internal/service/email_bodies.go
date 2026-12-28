@@ -389,8 +389,44 @@ func previewSample(key string, cfg *TriggerConfig) EmailBody {
 				{Name: "Permit Approved"},
 			},
 		})
+	case TriggerHVACPurchases:
+		return BuildHVACPurchasesEmail([]HVACPurchaseDue{
+			{JobSite: "SAMPLE: Willow Ridge at Sample, MA", Unit: "Lot 128", Stage: "Rough", EstimatedOn: sampleDate, DaysLeft: 2},
+			{JobSite: "SAMPLE: Willow Ridge at Sample, MA", Unit: "Lot 131", Stage: "Finish", Description: "Line set", EstimatedOn: sampleDate, DaysLeft: -1},
+		})
 	}
 	return EmailBody{Subject: "No preview available", Text: "", HTML: "<p>No preview available for this trigger.</p>"}
+}
+
+// HVACPurchaseDue é uma compra de material da HVAC que já devia estar sendo feita (HS-32).
+type HVACPurchaseDue struct {
+	JobSite, Unit, Stage, Description string
+	EstimatedOn                       time.Time
+	// Dias corridos até a data estimada; negativo é atraso.
+	DaysLeft int
+}
+
+func BuildHVACPurchasesEmail(items []HVACPurchaseDue) EmailBody {
+	subject := fmt.Sprintf("HVAC material purchases due: %d", len(items))
+	var text, rows strings.Builder
+	text.WriteString("Material purchases for HVAC jobs that are due and not bought yet.\n\n")
+	for _, it := range items {
+		when := fmt.Sprintf("in %d day(s)", it.DaysLeft)
+		switch {
+		case it.DaysLeft == 0:
+			when = "today"
+		case it.DaysLeft < 0:
+			when = fmt.Sprintf("%d day(s) late", -it.DaysLeft)
+		}
+		what := strings.TrimSpace(strings.Join([]string{it.Stage, it.Description}, " "))
+		fmt.Fprintf(&text, "- %s · %s · %s · %s\n", jobLabel(it.JobSite, it.Unit), what, it.EstimatedOn.Format(emailDateLayout), when)
+		fmt.Fprintf(&rows, `<tr><td style="padding:4px 8px">%s</td><td style="padding:4px 8px">%s</td><td style="padding:4px 8px">%s</td><td style="padding:4px 8px">%s</td></tr>`,
+			html.EscapeString(jobLabel(it.JobSite, it.Unit)), html.EscapeString(what), it.EstimatedOn.Format(emailDateLayout), html.EscapeString(when))
+	}
+	htmlBody := `<p>Material purchases for HVAC jobs that are due and not bought yet.</p>` +
+		`<table style="border-collapse:collapse;font-size:13px"><tr style="text-align:left;color:#555"><th style="padding:4px 8px">Job</th><th style="padding:4px 8px">Purchase</th><th style="padding:4px 8px">Estimated</th><th style="padding:4px 8px">When</th></tr>` +
+		rows.String() + `</table>`
+	return EmailBody{Subject: subject, Text: text.String(), HTML: htmlBody}
 }
 
 func ReferenceLabel(field string) string {

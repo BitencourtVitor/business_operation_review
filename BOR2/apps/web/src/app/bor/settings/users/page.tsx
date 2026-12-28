@@ -98,7 +98,7 @@ const PERMISSION_GROUPS: PermGroup[] = [
     label: "Finance & Analytics",
     permissions: [
       { key: "forecast",      label: "Forecast",                 icon: CalendarDays },
-      { key: "forecast_hvac", label: "HVAC Schedule & Material", icon: CalendarDays },
+      { key: "forecast_hvac", label: "HVAC Forecast", icon: CalendarDays },
       { key: "hvac_maintenance", label: "HVAC Maintenance",       icon: Toolbox          },
       { key: "ofi",        label: "Operational Index", icon: BarChart2 },
       { key: "accounting", label: "Accounting",        icon: Banknote  },

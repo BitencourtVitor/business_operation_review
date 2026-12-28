@@ -170,11 +170,12 @@ interface FiltersPopoverProps {
   onLocation:   (v: string[]) => void
   onType:       (v: "all" | "building" | "lot") => void
   onClear:      () => void
+  integrations: boolean
 }
 
 function FiltersPopover(props: FiltersPopoverProps) {
   const { status, integ, client, location, type, activeCount, clientOpts, locationOpts,
-          onStatus, onInteg, onClient, onLocation, onType, onClear } = props
+          onStatus, onInteg, onClient, onLocation, onType, onClear, integrations } = props
 
   function toggleLocation(loc: string) {
     if (location.includes(loc)) {
@@ -197,7 +198,7 @@ function FiltersPopover(props: FiltersPopoverProps) {
         <span className="tabular-nums">{activeCount}</span>
       </PopoverTrigger>
 
-      <PopoverContent align="end" sideOffset={6} className="w-[580px] max-w-[95vw] gap-0 p-0">
+      <PopoverContent align="end" sideOffset={6} className={cn("max-w-[95vw] gap-0 p-0", integrations ? "w-[580px]" : "w-[300px]")}>
         {/* Header */}
         <div className="flex items-center justify-between border-b px-4 py-2.5">
           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Filters</span>
@@ -209,7 +210,7 @@ function FiltersPopover(props: FiltersPopoverProps) {
         </div>
 
         {/* Two-column body */}
-        <div className="grid grid-cols-2 divide-x">
+        <div className={cn("grid divide-x", integrations ? "grid-cols-2" : "grid-cols-1")}>
 
           {/* ── Left: Status + Project + Type ── */}
           <div className="flex flex-col gap-4 p-4">
@@ -328,8 +329,8 @@ function FiltersPopover(props: FiltersPopoverProps) {
 
           </div>
 
-          {/* ── Right: External Integrations + Internal Resources ── */}
-          <div className="flex flex-col gap-4 p-4">
+          {/* ── Right: External Integrations + Internal Resources (só Framing) ── */}
+          {integrations && <div className="flex flex-col gap-4 p-4">
 
             <div className="flex flex-col gap-2">
               <SectionLabel>External Integrations</SectionLabel>
@@ -351,7 +352,7 @@ function FiltersPopover(props: FiltersPopoverProps) {
                 icon={<FileText className="h-4 w-4 text-muted-foreground" />} />
             </div>
 
-          </div>
+          </div>}
         </div>
       </PopoverContent>
     </Popover>
@@ -360,10 +361,14 @@ function FiltersPopover(props: FiltersPopoverProps) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export function ForecastBoard({ title, metricsHref }: {
+// O mesmo quadro serve à Framing e à HVAC (HS-32): a HVAC não tem Beams nem as
+// integrações da Framing, e a obra dela vai do início do S1 ao fim do S4.
+export function ForecastBoard({ title, metricsHref, company = "framing" }: {
   title: string
-  metricsHref: string
+  metricsHref?: string
+  company?: "framing" | "hvac"
 }) {
+  const isHvac = company === "hvac"
   const [year, setYear]         = useState<number | "all">("all")
   const [month, setMonth]       = useState<number | "all">("all")
   const [dateMode, setDateMode] = useState<DateMode>("start")
@@ -377,7 +382,7 @@ export function ForecastBoard({ title, metricsHref }: {
 
   const { data: projects, isLoading } = useForecast({
     year: year === "all" ? undefined : year,
-    company: "framing",
+    company,
   })
   const yearOptions = Array.from({ length: 4 }, (_, i) => CURRENT_YEAR - 1 + i)
 
@@ -503,12 +508,12 @@ export function ForecastBoard({ title, metricsHref }: {
             <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
             <p className="text-sm text-muted-foreground">Project pipeline and execution schedule</p>
           </div>
-          <Link
+          {metricsHref && <Link
             href={metricsHref}
             className="sm:hidden inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-transparent px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <TrendingUp className="h-3.5 w-3.5" />
-          </Link>
+          </Link>}
         </div>
 
         {/* Controls + Metrics (desktop: same row; mobile: below title) */}
@@ -547,8 +552,8 @@ export function ForecastBoard({ title, metricsHref }: {
             </div>
           </div>
 
-          {/* Group by */}
-          <div className="flex flex-col gap-1">
+          {/* Group by (só Framing: a HVAC não tem Beams) */}
+          {!isHvac && <div className="flex flex-col gap-1">
             <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Group by</span>
             <div className="flex h-8 items-center rounded-lg border border-input bg-transparent p-0.5 dark:bg-input/30">
               {(["start", "beams"] as DateMode[]).map((m) => (
@@ -562,7 +567,7 @@ export function ForecastBoard({ title, metricsHref }: {
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
 
           {/* Sort Order */}
           <div className="flex flex-col gap-1">
@@ -590,7 +595,7 @@ export function ForecastBoard({ title, metricsHref }: {
             <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Search</span>
             <IconInput startIcon={Search} endIcon={search ? X : undefined} onEndIconClick={() => setSearch("")}
               value={search} onChange={e => setSearch(e.target.value)} placeholder="Jobsite, lot, address..."
-              className="h-8 sm:w-56" />
+              className="h-8 sm:w-40 2xl:w-56" />
           </div>
 
           {/* Filters */}
@@ -601,17 +606,17 @@ export function ForecastBoard({ title, metricsHref }: {
               activeCount={activeCount} clientOpts={clientOpts} locationOpts={locationOpts}
               onStatus={handleStatus} onInteg={handleInteg}
               onClient={setClient} onLocation={setLocation} onType={setType}
-              onClear={clearFilters}
+              onClear={clearFilters} integrations={!isHvac}
             />
           </div>
           </div>
-          <Link
+          {metricsHref && <Link
             href={metricsHref}
             className="hidden sm:inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-transparent px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <TrendingUp className="h-3.5 w-3.5" />
             <span>Metrics</span>
-          </Link>
+          </Link>}
         </div>
       </div>
 

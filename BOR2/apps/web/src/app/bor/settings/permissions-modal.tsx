@@ -41,10 +41,10 @@ const PERMISSION_GROUPS: PermGroup[] = [
       { key: "inventory",         label: "Inventory Control",          icon: Package       },
       { key: "machines",          label: "Machine Management",         icon: Tractor       },
       { key: "permits",           label: "Permit Control",             icon: FileCheck     },
-      // O Forecast é só da Framing; a HVAC tem o Schedule and Material (HS-21).
+      // Framing Forecast e HVAC Forecast (HS-32), cada um com a sua permissão.
       // As chaves não mudam, para ninguém perder o acesso que já tinha.
       { key: "forecast",      label: "Forecast",                 image: "/images/sublogo_framing.png" },
-      { key: "forecast_hvac", label: "HVAC Schedule & Material", image: "/images/sublogo_hvac.png"    },
+      { key: "forecast_hvac", label: "HVAC Forecast", image: "/images/sublogo_hvac.png"    },
       { key: "hvac_maintenance", label: "HVAC Maintenance",       icon: Toolbox                         },
       { key: "service_requests",  label: "Service Requests",           icon: Wrench        },
       { key: "accounting",        label: "Accounting",                 icon: Banknote,     writeLabel: "Ask Aria" },
