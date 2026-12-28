@@ -22,9 +22,9 @@ deste repo) é o sistema de controle de estoque/materiais por obra. `forecast_co
 **Desde 22/12/2026 (F-49) o cadastro é automático**: o job `storage_sync`
 ([`storage_sync.go`](../apps/api/internal/jobs/storage_sync.go)) roda a cada 10 minutos. Obra do
 Framing que já existe no Storage com o nome da convenção (seção 1.2) vira `storage = true`; obra
-criada no Forecast a partir de 22/12/2026 que não está lá é cadastrada, com o `house_model` dos
-lotes-irmãos (nenhum se a comunidade não tem, ou se a obra é Private). Obra anterior a essa data
-não é criada sozinha. Nome fora da convenção (ex.: `"Chauncy Lake - Building 8"`) não casa e
+do Forecast que não está lá é cadastrada, com o `house_model` dos lotes-irmãos (nenhum se a
+comunidade não tem, ou se a obra é Private). Até 28/12/2026 só valia para obra criada a partir de
+22/12; desde então vale para todas, para Storage e Forecast ficarem alinhados. Nome fora da convenção (ex.: `"Chauncy Lake - Building 8"`) não casa e
 segue manual.
 
 ### 1.1. Onde/como escrever no Storage
