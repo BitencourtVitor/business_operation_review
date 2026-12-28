@@ -73,8 +73,9 @@ func TestBuildPeriodsCalendarCase(t *testing.T) {
 	now := time.Date(2026, 3, 20, 15, 0, 0, 0, time.UTC)
 	src := source(
 		ev("start_allocation", "2026-01-05", "A", ends("2026-02-01")),
-		ev("downtime_start", "2026-01-10", "A", reason("corrective")),
-		ev("downtime_end", "2026-01-13", "A"),
+		// Segunda a quinta: 3 dias úteis de crédito (MA-13 conta só dia útil).
+		ev("downtime_start", "2026-01-12", "A", reason("corrective")),
+		ev("downtime_end", "2026-01-15", "A"),
 		ev("end_allocation", "2026-01-31", "A"),
 		ev("start_allocation", "2026-02-10", "B", ends("2026-03-01")),
 	)
@@ -100,7 +101,7 @@ func TestBuildPeriodsCalendarCase(t *testing.T) {
 	}
 
 	m := findPeriod(t, ps, "maintenance", "")
-	if m.Start != "2026-01-10" || str(m.ActualEnd) != "2026-01-13" || str(m.DowntimeReason) != "corrective" || m.Status != "finished" {
+	if m.Start != "2026-01-12" || str(m.ActualEnd) != "2026-01-15" || str(m.DowntimeReason) != "corrective" || m.Status != "finished" {
 		t.Errorf("maintenance: %+v", m)
 	}
 
