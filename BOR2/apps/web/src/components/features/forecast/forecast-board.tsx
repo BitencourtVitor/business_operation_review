@@ -160,7 +160,7 @@ interface FiltersPopoverProps {
   integ:        IntegFilters
   client:       string
   location:     string[]
-  type:         "all" | "building" | "lot"
+  type:         "all" | "building" | "house" | "lot"
   activeCount:  number
   clientOpts:   string[]
   locationOpts: string[]
@@ -168,7 +168,7 @@ interface FiltersPopoverProps {
   onInteg:      (k: keyof IntegFilters, v: IntegMode) => void
   onClient:     (v: string) => void
   onLocation:   (v: string[]) => void
-  onType:       (v: "all" | "building" | "lot") => void
+  onType:       (v: "all" | "building" | "house" | "lot") => void
   onClear:      () => void
   integrations: boolean
 }
@@ -308,6 +308,7 @@ function FiltersPopover(props: FiltersPopoverProps) {
                   {([
                     { value: "all",      label: "All"      },
                     { value: "building", label: "Building" },
+                    { value: "house",    label: "House"    },
                     { value: "lot",      label: "Lot"      },
                   ] as const).map(({ value, label }) => (
                     <button
@@ -375,7 +376,7 @@ export function ForecastBoard({ title, metricsHref, company = "framing" }: {
   const [integ, setInteg]       = useState<IntegFilters>(DEFAULT_INTEG)
   const [client, setClient]     = useState("all")
   const [location, setLocation] = useState<string[]>([])
-  const [type, setType]         = useState<"all" | "building" | "lot">("all")
+  const [type, setType]         = useState<"all" | "building" | "house" | "lot">("all")
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc")
   const [search, setSearch]     = useState("")
   const [searchOpen, setSearchOpen] = useState(false)
@@ -454,11 +455,7 @@ export function ForecastBoard({ title, metricsHref, company = "framing" }: {
       if (location.length > 0 && !location.includes(p.jobSite ?? "")) return false
 
       // Type filter
-      if (type !== "all") {
-        const t = (p.type || "").toLowerCase()
-        if (type === "lot" && !t.includes("lot")) return false
-        if (type === "building" && t.includes("lot")) return false
-      }
+      if (type !== "all" && (p.type || "").toLowerCase() !== type) return false
 
       // Integration filters
       if (!applyInteg(integ.qbTime,       p.qbTime))            return false
